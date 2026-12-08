@@ -2,36 +2,31 @@ package com.yelf42.paradise;
 
 import com.mojang.blaze3d.vertex.DefaultVertexFormat;
 import com.yelf42.paradise.client.ModRenderTypes;
-import com.yelf42.paradise.client.gui.screens.TransitLogScreen;
-import com.yelf42.paradise.client.gui.screens.WhitelistScreen;
+import com.yelf42.paradise.client.ParadiseClientDimensionData;
+import com.yelf42.paradise.client.gui.screens.*;
 import com.yelf42.paradise.client.particle.DigitalParticle;
 import com.yelf42.paradise.client.particle.RippleParticle;
 import com.yelf42.paradise.client.renderer.blockentity.*;
 import com.yelf42.paradise.client.renderer.entity.*;
+import com.yelf42.paradise.dimensions.settings.Color4f;
+import com.yelf42.paradise.dimensions.settings.FogSettings;
+import com.yelf42.paradise.dimensions.settings.ParadiseDimensionSettings;
+import com.yelf42.paradise.dimensions.settings.VisualSettings;
 import com.yelf42.paradise.registry.*;
+import com.yelf42.paradise.util.ParadiseDimensionUtil;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.multiplayer.ClientPacketListener;
+import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.renderer.BiomeColors;
 import net.minecraft.client.renderer.ItemBlockRenderTypes;
 import net.minecraft.client.renderer.RenderType;
 import net.minecraft.client.renderer.ShaderInstance;
-import net.minecraft.core.BlockPos;
-import net.minecraft.core.registries.Registries;
-import net.minecraft.resources.ResourceKey;
-import net.minecraft.resources.ResourceLocation;
-import net.minecraft.world.level.dimension.DimensionType;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.event.lifecycle.FMLClientSetupEvent;
-import net.neoforged.neoforge.client.event.EntityRenderersEvent;
-import net.neoforged.neoforge.client.event.RegisterColorHandlersEvent;
-import net.neoforged.neoforge.client.event.RegisterParticleProvidersEvent;
-import net.neoforged.neoforge.client.event.RegisterShadersEvent;
+import net.neoforged.neoforge.client.event.*;
+import net.neoforged.neoforge.network.PacketDistributor;
 import net.neoforged.neoforge.network.handling.IPayloadContext;
 
 import java.io.IOException;
-import java.util.List;
-import java.util.Map;
-import java.util.Set;
 
 public class ParadiseNeoforgeClient {
     @SubscribeEvent
@@ -62,21 +57,43 @@ public class ParadiseNeoforgeClient {
         });
     }
 
+    public static void onClientLogout(ClientPlayerNetworkEvent.LoggingOut event) {
+        ParadiseClientDimensionData.clear();
+    }
+
     @SubscribeEvent
     public static void registerBlockColors(RegisterColorHandlersEvent.Block event) {
-        event.register((state, world, pos, tintIndex) ->
-                world != null && pos != null
-                        ? BiomeColors.getAverageGrassColor(world, pos)
-                        : 0xB9E63D,
-                ModBlocks.DIGITAL_GRASS_BLOCK, ModBlocks.DIGITAL_GRASS_BARRIER, ModBlocks.DIGITAL_GRASS_SLAB_BLOCK
-        );
+        // Digital grass
+        event.register((state, world, pos, tintIndex) -> world != null && pos != null ? BiomeColors.getAverageGrassColor(world, pos) : 0xB9E63D, ModBlocks.DIGITAL_GRASS_BLOCK, ModBlocks.DIGITAL_GRASS_BARRIER, ModBlocks.DIGITAL_GRASS_LAYER);
+
+        // Digital sky
+        event.register((state, world, pos, tintIndex) -> {
+            if (tintIndex != 0 || world == null) {
+                return 0xFFFFFF;
+            }
+
+            ClientLevel level = ParadiseDimensionUtil.getClientLevel(world);
+            if (level == null) {
+                return 0xFFFFFF;
+            }
+
+            ParadiseDimensionSettings settings = ParadiseDimensionUtil.getSettings(level);
+
+            if (settings == null) {
+                return 0xFFFFFF;
+            }
+
+            VisualSettings visual = settings.visualSettings();
+
+            Color4f color = visual.fogSettings().map(FogSettings::color).orElse(visual.skySettings().skyColor());
+
+            return Color4f.toRgb(color.darken());
+        }, ModBlocks.DIGITAL_SKY);
     }
 
     @SubscribeEvent
     public static void registerItemColors(RegisterColorHandlersEvent.Item event) {
-        event.register((state, i) -> 0xB9E63D,
-                ModBlocks.DIGITAL_GRASS_BLOCK, ModBlocks.DIGITAL_GRASS_BARRIER, ModBlocks.DIGITAL_GRASS_SLAB_BLOCK
-        );
+        event.register((state, i) -> 0xB9E63D, ModBlocks.DIGITAL_GRASS_BLOCK, ModBlocks.DIGITAL_GRASS_BARRIER, ModBlocks.DIGITAL_GRASS_LAYER);
     }
 
     @SubscribeEvent
@@ -103,45 +120,25 @@ public class ParadiseNeoforgeClient {
 
     @SubscribeEvent
     public static void registerParticleFactories(RegisterParticleProvidersEvent event) {
-        event.registerSpriteSet(ModParticles.DAY_RIPPLE, RippleParticle.DayFactory::new);
-        event.registerSpriteSet(ModParticles.NIGHT_RIPPLE, RippleParticle.NightFactory::new);
-        event.registerSpriteSet(ModParticles.ERROR_RIPPLE, RippleParticle.ErrorFactory::new);
-        event.registerSpriteSet(ModParticles.BITS, DigitalParticle.BitFactory::new);
+        event.registerSpriteSet(ModParticles.RIPPLE, RippleParticle.Factory::new);
+        event.registerSpriteSet(ModParticles.LASTING_BITS, DigitalParticle.LastingBitFactory::new);
         event.registerSpriteSet(ModParticles.ASCENDING_BITS, DigitalParticle.AscendingBitFactory::new);
     }
 
     @SubscribeEvent
     public static void registerShaders(RegisterShadersEvent event) {
         try {
-            event.registerShader(
-                    new ShaderInstance(event.getResourceProvider(), Paradise.identifier("hologram"), DefaultVertexFormat.NEW_ENTITY),
-                    ModRenderTypes::setHologramShader
-            );
+            event.registerShader(new ShaderInstance(event.getResourceProvider(), Paradise.identifier("hologram"), DefaultVertexFormat.NEW_ENTITY), ModRenderTypes::setHologramShader);
 
-            event.registerShader(
-                    new ShaderInstance(event.getResourceProvider(), Paradise.identifier("shimmer"), DefaultVertexFormat.NEW_ENTITY),
-                    ModRenderTypes::setShimmerShader
-            );
+            event.registerShader(new ShaderInstance(event.getResourceProvider(), Paradise.identifier("shimmer"), DefaultVertexFormat.NEW_ENTITY), ModRenderTypes::setShimmerShader);
 
-            event.registerShader(
-                    new ShaderInstance(event.getResourceProvider(), Paradise.identifier("watcher"), DefaultVertexFormat.NEW_ENTITY),
-                    ModRenderTypes::setWatcherShader
-            );
+            event.registerShader(new ShaderInstance(event.getResourceProvider(), Paradise.identifier("watcher"), DefaultVertexFormat.NEW_ENTITY), ModRenderTypes::setWatcherShader);
 
-            event.registerShader(
-                    new ShaderInstance(event.getResourceProvider(), Paradise.identifier("unshaded_color"), DefaultVertexFormat.NEW_ENTITY),
-                    ModRenderTypes::setUnshadedColorShader
-            );
+            event.registerShader(new ShaderInstance(event.getResourceProvider(), Paradise.identifier("unshaded_color"), DefaultVertexFormat.NEW_ENTITY), ModRenderTypes::setUnshadedColorShader);
 
-            event.registerShader(
-                    new ShaderInstance(event.getResourceProvider(), Paradise.identifier("digital_teleport"), DefaultVertexFormat.NEW_ENTITY),
-                    ModRenderTypes::setDigitalTeleportShader
-            );
+            event.registerShader(new ShaderInstance(event.getResourceProvider(), Paradise.identifier("digital_teleport"), DefaultVertexFormat.NEW_ENTITY), ModRenderTypes::setDigitalTeleportShader);
 
-            event.registerShader(
-                    new ShaderInstance(event.getResourceProvider(), Paradise.identifier("pixelize"), DefaultVertexFormat.NEW_ENTITY),
-                    ModRenderTypes::setPixelizeShader
-            );
+            event.registerShader(new ShaderInstance(event.getResourceProvider(), Paradise.identifier("pixelize"), DefaultVertexFormat.NEW_ENTITY), ModRenderTypes::setPixelizeShader);
         } catch (IOException e) {
             throw new RuntimeException("Failed to register Paradise shaders", e);
         }
@@ -149,24 +146,55 @@ public class ParadiseNeoforgeClient {
 
     // Custom S2C payload handlers
     public static class ClientPayloadHandler {
+        // Transit log
         public static void handleOpenTransitLog(ModPackets.OpenTransitLogPayload payload, IPayloadContext context) {
-            ResourceLocation dimId = payload.dimensionId();
-            List<String> transitLog = payload.transitLog();
+            context.enqueueWork(() -> Minecraft.getInstance().setScreen(new TransitLogScreen(payload.dimensionId(), payload.transitLog())));
+        }
 
+        // Whitelist
+        public static void handleOpenWhitelist(ModPackets.OpenWhitelistPayload payload, IPayloadContext context) {
+            context.enqueueWork(() -> Minecraft.getInstance().setScreen(new WhitelistScreen(payload.dimensionId(), payload.active(), payload.history(), payload.pos())));
+        }
+
+        // Initial dimension synchronization
+        public static void handleSyncDimensions(ModPackets.SyncParadiseDimensionsPayload payload, IPayloadContext context) {
+            context.enqueueWork(() -> ParadiseClientDimensionData.replace(payload.dimensions()));
+        }
+
+        // Dimension update
+        public static void handleUpdateDimension(ModPackets.UpdateParadiseDimensionPayload payload, IPayloadContext context) {
             context.enqueueWork(() -> {
-                Minecraft.getInstance().setScreen(new TransitLogScreen(dimId, transitLog));
+                ParadiseClientDimensionData.update(payload.dimensionId(), payload.settings());
+
+                Minecraft client = Minecraft.getInstance();
+                ClientLevel level = client.level;
+
+                if (level != null && level.dimension().location().equals(payload.dimensionId())) {
+                    client.levelRenderer.allChanged();
+                }
             });
         }
 
-        public static void handleOpenWhitelist(ModPackets.OpenWhitelistPayload payload, IPayloadContext context) {
-            ResourceLocation dimId = payload.dimensionId();
-            Map<String, Long> active = payload.active();
-            Set<String> history = payload.history();
-            BlockPos pos = payload.pos();
+        // Dimension removal
+        public static void handleRemoveDimension(ModPackets.RemoveParadiseDimensionPayload payload, IPayloadContext context) {
+            context.enqueueWork(() -> ParadiseClientDimensionData.remove(payload.dimensionId()));
+        }
 
-            context.enqueueWork(() -> {
-                Minecraft.getInstance().setScreen(new WhitelistScreen(dimId, active, history, pos));
-            });
+        // Visual settings screens
+        public static void handleOpenTintSettings(ModPackets.OpenTintSettingsPayload payload, IPayloadContext context) {
+            context.enqueueWork(() -> Minecraft.getInstance().setScreen(new TintSettingsScreen(payload.settings(), payload.defaultSettings(), updatedSettings -> PacketDistributor.sendToServer(new ModPackets.SetDimensionVisualSettingsPayload(payload.dimensionId(), updatedSettings)))));
+        }
+
+        public static void handleOpenFogSettings(ModPackets.OpenFogSettingsPayload payload, IPayloadContext context) {
+            context.enqueueWork(() -> Minecraft.getInstance().setScreen(new FogSettingsScreen(payload.settings(), payload.defaultSettings(), updatedSettings -> PacketDistributor.sendToServer(new ModPackets.SetDimensionVisualSettingsPayload(payload.dimensionId(), updatedSettings)))));
+        }
+
+        public static void handleOpenSkySettings(ModPackets.OpenSkySettingsPayload payload, IPayloadContext context) {
+            context.enqueueWork(() -> Minecraft.getInstance().setScreen(new SkySettingsScreen(payload.settings(), payload.defaultSettings(), updatedSettings -> PacketDistributor.sendToServer(new ModPackets.SetDimensionVisualSettingsPayload(payload.dimensionId(), updatedSettings)))));
+        }
+
+        public static void handleOpenWeatherSettings(ModPackets.OpenWeatherSettingsPayload payload, IPayloadContext context) {
+            context.enqueueWork(() -> Minecraft.getInstance().setScreen(new WeatherSettingsScreen(payload.settings(), payload.defaultSettings(), updatedSettings -> PacketDistributor.sendToServer(new ModPackets.SetDimensionVisualSettingsPayload(payload.dimensionId(), updatedSettings)))));
         }
 
     }

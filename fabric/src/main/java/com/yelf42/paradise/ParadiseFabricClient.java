@@ -2,28 +2,32 @@ package com.yelf42.paradise;
 
 import com.mojang.blaze3d.vertex.DefaultVertexFormat;
 import com.yelf42.paradise.client.ModRenderTypes;
-import com.yelf42.paradise.client.gui.screens.TransitLogScreen;
-import com.yelf42.paradise.client.gui.screens.WhitelistScreen;
+import com.yelf42.paradise.client.gui.screens.*;
 import com.yelf42.paradise.client.particle.DigitalParticle;
 import com.yelf42.paradise.client.particle.RippleParticle;
 import com.yelf42.paradise.client.renderer.blockentity.*;
 import com.yelf42.paradise.client.renderer.entity.*;
+import com.yelf42.paradise.dimensions.settings.Color4f;
+import com.yelf42.paradise.dimensions.settings.FogSettings;
+import com.yelf42.paradise.dimensions.settings.ParadiseDimensionSettings;
+import com.yelf42.paradise.dimensions.settings.VisualSettings;
+import com.yelf42.paradise.network.FabricClientDimensionNetworking;
 import com.yelf42.paradise.registry.*;
+import com.yelf42.paradise.util.ParadiseDimensionUtil;
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.blockrenderlayer.v1.BlockRenderLayerMap;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.fabricmc.fabric.api.client.particle.v1.ParticleFactoryRegistry;
-import net.fabricmc.fabric.api.client.rendering.v1.*;
+import net.fabricmc.fabric.api.client.rendering.v1.ColorProviderRegistry;
+import net.fabricmc.fabric.api.client.rendering.v1.CoreShaderRegistrationCallback;
+import net.fabricmc.fabric.api.client.rendering.v1.EntityRendererRegistry;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.multiplayer.ClientPacketListener;
+import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.renderer.BiomeColors;
 import net.minecraft.client.renderer.RenderType;
 import net.minecraft.client.renderer.blockentity.BlockEntityRenderers;
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.registries.Registries;
-import net.minecraft.resources.ResourceKey;
 import net.minecraft.resources.ResourceLocation;
-import net.minecraft.world.level.dimension.DimensionType;
 
 import java.util.List;
 import java.util.Map;
@@ -100,12 +104,32 @@ public class ParadiseFabricClient implements ClientModInitializer {
         ColorProviderRegistry.BLOCK.register((state, world, pos, tintIndex) ->
                 world != null && pos != null
                         ? BiomeColors.getAverageGrassColor(world, pos)
-                        : 0xB9E63D, ModBlocks.DIGITAL_GRASS_BLOCK, ModBlocks.DIGITAL_GRASS_BARRIER, ModBlocks.DIGITAL_GRASS_SLAB_BLOCK
+                        : 0xB9E63D, ModBlocks.DIGITAL_GRASS_BLOCK, ModBlocks.DIGITAL_GRASS_BARRIER, ModBlocks.DIGITAL_GRASS_LAYER
+        );
+
+        ColorProviderRegistry.BLOCK.register(
+                (state, world, pos, tintIndex) -> {
+                    if (tintIndex != 0 || world == null) return 0xFFFFFF;
+
+                    ClientLevel level = ParadiseDimensionUtil.getClientLevel(world);
+                    if (level == null) return 0xFFFFFF;
+
+                    ParadiseDimensionSettings settings = ParadiseDimensionUtil.getSettings(level);
+                    if (settings == null) return 0xFFFFFF;
+
+                    VisualSettings visual = settings.visualSettings();
+                    Color4f color = visual.fogSettings()
+                            .map(FogSettings::color)
+                            .orElse(visual.skySettings().skyColor());
+
+                    return Color4f.toRgb(color.darken());
+                },
+                ModBlocks.DIGITAL_SKY
         );
 
         ColorProviderRegistry.ITEM.register((stack, tintIndex) ->
                         0xB9E63D,
-                ModBlocks.DIGITAL_GRASS_BLOCK.asItem(), ModBlocks.DIGITAL_GRASS_BARRIER.asItem(), ModBlocks.DIGITAL_GRASS_SLAB_BLOCK.asItem()
+                ModBlocks.DIGITAL_GRASS_BLOCK.asItem(), ModBlocks.DIGITAL_GRASS_BARRIER.asItem(), ModBlocks.DIGITAL_GRASS_LAYER.asItem()
         );
 
         // Block Entities
@@ -127,38 +151,12 @@ public class ParadiseFabricClient implements ClientModInitializer {
         EntityRendererRegistry.register(ModEntities.DIGITAL_ARROW, DigitalArrowRenderer::new);
 
         // Particles
-        ParticleFactoryRegistry.getInstance().register(ModParticles.DAY_RIPPLE, RippleParticle.DayFactory::new);
-        ParticleFactoryRegistry.getInstance().register(ModParticles.NIGHT_RIPPLE, RippleParticle.NightFactory::new);
-        ParticleFactoryRegistry.getInstance().register(ModParticles.ERROR_RIPPLE, RippleParticle.ErrorFactory::new);
+        ParticleFactoryRegistry.getInstance().register(ModParticles.RIPPLE, RippleParticle.Factory::new);
         ParticleFactoryRegistry.getInstance().register(ModParticles.BITS, DigitalParticle.BitFactory::new);
+        ParticleFactoryRegistry.getInstance().register(ModParticles.LASTING_BITS, DigitalParticle.LastingBitFactory::new);
         ParticleFactoryRegistry.getInstance().register(ModParticles.ASCENDING_BITS, DigitalParticle.AscendingBitFactory::new);
 
         // Packets
-        ClientPlayNetworking.registerGlobalReceiver(ModPackets.CreateDimensionPayload.ID, (payload, context) -> {
-            ResourceLocation id = payload.id();
-            DimensionType type = payload.dimensionType().value();
-
-            Minecraft client = context.client();
-            ClientPacketListener handler = client.getConnection();
-
-            client.execute(() -> {
-                RegistryUtil.registerUnfreezeExact(handler.registryAccess().registryOrThrow(Registries.DIMENSION_TYPE), id, type);
-                handler.levels().add(ResourceKey.create(Registries.DIMENSION, id));
-            });
-        });
-
-        ClientPlayNetworking.registerGlobalReceiver(ModPackets.RemoveDimensionPayload.ID, (payload, context) -> {
-            ResourceLocation id = payload.id();
-            Minecraft client = context.client();
-
-            ClientPacketListener handler = client.getConnection();
-
-            client.execute(() -> {
-                RegistryUtil.unregister(handler.registryAccess().registryOrThrow(Registries.DIMENSION_TYPE), id);
-                handler.levels().remove(ResourceKey.create(Registries.DIMENSION, id));
-            });
-        });
-
         ClientPlayNetworking.registerGlobalReceiver(ModPackets.OpenTransitLogPayload.ID, (payload, context) -> {
             ResourceLocation dimId = payload.dimensionId();
             List<String> transitLog = payload.transitLog();
@@ -185,6 +183,62 @@ public class ParadiseFabricClient implements ClientModInitializer {
                 ));
             });
         });
+
+        FabricClientDimensionNetworking.register();
+
+        // VisualSettings editing screens
+
+        ClientPlayNetworking.registerGlobalReceiver(ModPackets.OpenTintSettingsPayload.ID, (payload, context) ->
+                context.client().execute(() -> Minecraft.getInstance().setScreen(new TintSettingsScreen(
+                        payload.settings(),
+                        payload.defaultSettings(),
+                        updatedSettings -> ClientPlayNetworking.send(
+                                new ModPackets.SetDimensionVisualSettingsPayload(
+                                        payload.dimensionId(),
+                                        updatedSettings
+                                )
+                        )
+                )))
+        );
+
+        ClientPlayNetworking.registerGlobalReceiver(ModPackets.OpenFogSettingsPayload.ID, (payload, context) ->
+                context.client().execute(() -> Minecraft.getInstance().setScreen(new FogSettingsScreen(
+                        payload.settings(),
+                        payload.defaultSettings(),
+                        updatedSettings -> ClientPlayNetworking.send(
+                                new ModPackets.SetDimensionVisualSettingsPayload(
+                                        payload.dimensionId(),
+                                        updatedSettings
+                                )
+                        )
+                )))
+        );
+
+        ClientPlayNetworking.registerGlobalReceiver(ModPackets.OpenSkySettingsPayload.ID, (payload, context) ->
+                context.client().execute(() -> Minecraft.getInstance().setScreen(new SkySettingsScreen(
+                        payload.settings(),
+                        payload.defaultSettings(),
+                        updatedSettings -> ClientPlayNetworking.send(
+                                new ModPackets.SetDimensionVisualSettingsPayload(
+                                        payload.dimensionId(),
+                                        updatedSettings
+                                )
+                        )
+                )))
+        );
+
+        ClientPlayNetworking.registerGlobalReceiver(ModPackets.OpenWeatherSettingsPayload.ID, (payload, context) ->
+                context.client().execute(() -> Minecraft.getInstance().setScreen(new WeatherSettingsScreen(
+                        payload.settings(),
+                        payload.defaultSettings(),
+                        updatedSettings -> ClientPlayNetworking.send(
+                                new ModPackets.SetDimensionVisualSettingsPayload(
+                                        payload.dimensionId(),
+                                        updatedSettings
+                                )
+                        )
+                )))
+        );
 
     }
 

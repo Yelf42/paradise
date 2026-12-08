@@ -1,0 +1,19 @@
+{
+  "variants": {
+    "facing=east": {
+      "model": "paradise:block/digital_sky_generator"
+    },
+    "facing=north": {
+      "model": "paradise:block/digital_sky_generator",
+      "y": 270
+    },
+    "facing=south": {
+      "model": "paradise:block/digital_sky_generator",
+      "y": 90
+    },
+    "facing=west": {
+      "model": "paradise:block/digital_sky_generator",
+      "y": 180
+    }
+  }
+}

@@ -35,7 +35,7 @@ public class TransitLogScreen extends Screen {
     private float scrollOffset = 0f;
     private boolean isScrolling = false;
 
-    // Layout (computed in init)
+    // Layout
     private int guiLeft;
     private int guiTop;
     private int listTop;
@@ -69,7 +69,6 @@ public class TransitLogScreen extends Screen {
         maxTextWidth = this.font.width("WWWWWWWWWWWWWWWWWW");
     }
 
-    // --- Scrolling helpers ---
 
     private int visibleRows() {
         return (listBottom - listTop) / ROW_HEIGHT;
@@ -83,7 +82,6 @@ public class TransitLogScreen extends Screen {
         return (int) (scrollOffset * scrollableRows());
     }
 
-    // --- Rendering ---
 
     @Override
     public void renderBackground(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
@@ -129,8 +127,6 @@ public class TransitLogScreen extends Screen {
             graphics.blitSprite(SCROLLER_SPRITE, scrollbarX, handleY, SCROLLBAR_WIDTH, SCROLLBAR_HEIGHT);
         }
     }
-
-    // --- Input ---
 
     @Override
     public boolean mouseClicked(double mouseX, double mouseY, int button) {

@@ -1,20 +1,17 @@
 package com.yelf42.paradise;
 
 import com.yelf42.paradise.blocks.DigitalWhitelistControllerBlockEntity;
-import com.yelf42.paradise.dimensions.*;
+import com.yelf42.paradise.dimensions.IntrudersSavedData;
+import com.yelf42.paradise.dimensions.WhitelistsSavedData;
 import com.yelf42.paradise.entities.DigitalFish;
+import com.yelf42.paradise.network.FabricDimensionNetworking;
 import com.yelf42.paradise.registry.*;
 import net.fabricmc.api.ModInitializer;
-import net.fabricmc.fabric.api.client.model.loading.v1.ModelLoadingPlugin;
 import net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback;
-import net.fabricmc.fabric.api.event.Event;
-import net.fabricmc.fabric.api.event.EventFactory;
-import net.fabricmc.fabric.api.event.lifecycle.v1.ServerWorldEvents;
 import net.fabricmc.fabric.api.networking.v1.PayloadTypeRegistry;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import net.fabricmc.fabric.api.object.builder.v1.entity.FabricDefaultAttributeRegistry;
 import net.fabricmc.loader.api.FabricLoader;
-import net.minecraft.client.resources.model.ModelResourceLocation;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Registry;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -23,7 +20,6 @@ import net.minecraft.resources.ResourceKey;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
-import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.entity.BlockEntity;
 
 import java.util.function.BiConsumer;
@@ -33,6 +29,8 @@ public class ParadiseFabric implements ModInitializer {
 
     @Override
     public void onInitialize() {
+
+        bind(BuiltInRegistries.CHUNK_GENERATOR, ModChunkGenerators::register);
 
         bind(BuiltInRegistries.STRUCTURE_PLACEMENT, ModStructurePlacementTypes::register);
 
@@ -52,20 +50,9 @@ public class ParadiseFabric implements ModInitializer {
         bind(BuiltInRegistries.ENTITY_TYPE, ModEntities::register);
         registerEntityAttributes();
 
-        Registry.register(BuiltInRegistries.CHUNK_GENERATOR,
-                Paradise.identifier("paradise_generator"),
-                ParadiseChunkGenerator.CODEC);
-
         ModEffects.init();
 
         ModDispenserBehaviours.registerDispenserBehavior();
-
-        if (FabricLoader.getInstance().isModLoaded("fabric-lifecycle-events-v1")) {
-            registerFabricEventListeners();
-        }
-
-        PayloadTypeRegistry.playS2C().register(ModPackets.CreateDimensionPayload.ID, ModPackets.CreateDimensionPayload.CODEC);
-        PayloadTypeRegistry.playS2C().register(ModPackets.RemoveDimensionPayload.ID, ModPackets.RemoveDimensionPayload.CODEC);
 
         PayloadTypeRegistry.playS2C().register(ModPackets.OpenTransitLogPayload.ID, ModPackets.OpenTransitLogPayload.CODEC);
 
@@ -73,7 +60,20 @@ public class ParadiseFabric implements ModInitializer {
         PayloadTypeRegistry.playC2S().register(ModPackets.MutateWhitelistPayload.ID, ModPackets.MutateWhitelistPayload.CODEC);
         PayloadTypeRegistry.playC2S().register(ModPackets.CloseWhitelistPayload.ID, ModPackets.CloseWhitelistPayload.CODEC);
 
+        PayloadTypeRegistry.playS2C().register(ModPackets.SyncParadiseDimensionsPayload.ID, ModPackets.SyncParadiseDimensionsPayload.CODEC);
+        PayloadTypeRegistry.playS2C().register(ModPackets.UpdateParadiseDimensionPayload.ID, ModPackets.UpdateParadiseDimensionPayload.CODEC);
+        PayloadTypeRegistry.playS2C().register(ModPackets.RemoveParadiseDimensionPayload.ID, ModPackets.RemoveParadiseDimensionPayload.CODEC);
+
+        PayloadTypeRegistry.playC2S().register(ModPackets.SetDimensionVisualSettingsPayload.ID, ModPackets.SetDimensionVisualSettingsPayload.CODEC);
+
+        PayloadTypeRegistry.playS2C().register(ModPackets.OpenTintSettingsPayload.ID, ModPackets.OpenTintSettingsPayload.CODEC);
+        PayloadTypeRegistry.playS2C().register(ModPackets.OpenFogSettingsPayload.ID, ModPackets.OpenFogSettingsPayload.CODEC);
+        PayloadTypeRegistry.playS2C().register(ModPackets.OpenSkySettingsPayload.ID, ModPackets.OpenSkySettingsPayload.CODEC);
+        PayloadTypeRegistry.playS2C().register(ModPackets.OpenWeatherSettingsPayload.ID, ModPackets.OpenWeatherSettingsPayload.CODEC);
+
         registerC2SPackets();
+
+        FabricDimensionNetworking.registerServer();
 
         if (FabricLoader.getInstance().isModLoaded("fabric-command-api-v2")) {
             CommandRegistrationCallback.EVENT.register(ModCommands::register);
@@ -84,22 +84,6 @@ public class ParadiseFabric implements ModInitializer {
 
     public static <T> void bind(Registry<T> registry, Consumer<BiConsumer<T, ResourceLocation>> source) {
         source.accept((t, rl) -> Registry.register(registry, rl, t));
-    }
-
-    private static void registerFabricEventListeners() {
-        ServerWorldEvents.LOAD.register((server, level) -> {
-            ResourceKey<Level> key = level.dimension();
-            for (DimensionAddedCallback callback : DimensionRegistry.DIMENSION_ADDED_EVENT) {
-                callback.dimensionAdded(key, level);
-            }
-        });
-
-        ServerWorldEvents.UNLOAD.register((server, level) -> {
-            ResourceKey<Level> key = level.dimension();
-            for (DimensionRemovedCallback callback : DimensionRegistry.DIMENSION_REMOVED_EVENT) {
-                callback.dimensionRemoved(key, level);
-            }
-        });
     }
 
     private void registerEntityAttributes() {

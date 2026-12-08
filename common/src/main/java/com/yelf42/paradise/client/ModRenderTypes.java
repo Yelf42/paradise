@@ -102,7 +102,8 @@ public class ModRenderTypes extends RenderType {
     public static void setUnshadedColorShader(ShaderInstance shader) {unshadedColorShader = shader;}
     public static ShaderInstance unshadedColorShader;
     private static final ShaderStateShard RENDERTYPE_UNSHADED_COLOR_SHADER = new ShaderStateShard(() -> unshadedColorShader);
-    public static Function<ResourceLocation, RenderType> UNSHADED_COLOR = Util.memoize(ModRenderTypes::createUnshadedColor);;
+    public static Function<ResourceLocation, RenderType> UNSHADED_COLOR = Util.memoize(ModRenderTypes::createUnshadedColor);
+
     public static RenderType createUnshadedColor(ResourceLocation texture) {
         try {
             RenderType.CompositeState state = RenderType.CompositeState.builder()

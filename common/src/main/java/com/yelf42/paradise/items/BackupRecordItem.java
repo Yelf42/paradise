@@ -7,10 +7,12 @@ import com.yelf42.paradise.registry.ModBlockEntities;
 import com.yelf42.paradise.registry.ModBlocks;
 import com.yelf42.paradise.registry.ModComponents;
 import com.yelf42.paradise.registry.ModItems;
+import com.yelf42.paradise.util.TooltipUtil;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.item.Item;
@@ -76,7 +78,8 @@ public class BackupRecordItem extends Item {
         super.appendHoverText(stack, context, tooltipComponents, tooltipFlag);
         ModComponents.DimensionAddressComponent address = stack.get(ModComponents.DIMENSION_ADDRESS);
         if (!isFoil(stack)) {
-            tooltipComponents.add(Component.translatable("tooltip.item.backup_record_help").withStyle(ChatFormatting.GRAY));
+            MutableComponent tooltip = Component.translatable("tooltip.item.backup_record_help").withStyle(ChatFormatting.GRAY);
+            tooltipComponents.addAll(TooltipUtil.splitLines(tooltip));
         }
         if (address != null) {
             address.addToTooltip(context, tooltipComponents::add, tooltipFlag);

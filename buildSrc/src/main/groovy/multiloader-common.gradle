@@ -52,6 +52,27 @@ repositories {
             includeGroup("dev.ryanhcode.sable-companion")
         }
     }
+
+    maven {
+        name = "GitHubPackages"
+        url = uri("https://maven.pkg.github.com/TeamGalacticraft/DynamicDimensions")
+        credentials {
+            username = providers.gradleProperty("gprUser").get()
+            password = providers.gradleProperty("gprKey").get()
+        }
+
+        content {
+            includeGroup("dev.galacticraft")
+        }
+    }
+
+    maven {
+        name = "BadPackets"
+        url = uri("https://maven.bai.lol")
+        content {
+            includeGroup "lol.bai"
+        }
+    }
 }
 
 // Declare capabilities on the outgoing configurations.

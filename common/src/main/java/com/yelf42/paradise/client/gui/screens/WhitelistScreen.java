@@ -10,7 +10,6 @@ import net.minecraft.client.multiplayer.ClientPacketListener;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.protocol.common.ServerboundCustomPayloadPacket;
-import net.minecraft.network.protocol.game.ServerboundSignUpdatePacket;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.Mth;
 
@@ -58,7 +57,7 @@ public class WhitelistScreen extends Screen {
     private Button moveButton;
     private Button removeButton;
 
-    // Layout (computed in init, all relative to guiLeft/guiTop)
+    // Layout
     private int guiLeft;
     private int guiTop;
     private int listTop;
@@ -87,19 +86,16 @@ public class WhitelistScreen extends Screen {
         listTop = guiTop + HEADER_HEIGHT + PADDING + PADDING;
         listBottom = guiTop + GUI_HEIGHT - PADDING - 4;
 
-        // Scrollbar on the far right
         scrollbarX = guiLeft + GUI_WIDTH - SIDE_PADDING - SCROLLBAR_WIDTH;
         scrollbarTop = listTop;
         scrollbarBottom = listBottom;
 
-        // Two columns between side padding and scrollbar, with a center gap for buttons
         int availableWidth = scrollbarX - PADDING - (guiLeft + SIDE_PADDING) - COLUMN_GAP - PADDING * 2;
         colWidth = availableWidth / 2;
         activeColX = guiLeft + SIDE_PADDING;
         historyColX = activeColX + colWidth + PADDING + COLUMN_GAP + PADDING;
         midX = activeColX + colWidth + PADDING + COLUMN_GAP / 2;
 
-        // Add button anchored to right edge of GUI, above history column
         int addButtonX = scrollbarX - 2;
         int inputY = guiTop + PADDING + PADDING / 2;
         int inputX = historyColX - 2;
@@ -116,7 +112,6 @@ public class WhitelistScreen extends Screen {
         ).bounds(addButtonX, inputY, SCROLLBAR_WIDTH + 4, 16).build();
         this.addRenderableWidget(addButton);
 
-        // Middle buttons — vertically centered within the list area
         int btnY = listTop + (GUI_HEIGHT - HEADER_HEIGHT - PADDING * 2) / 2 - 56;
         moveButton = Button.builder(
                 Component.literal("<>"),
@@ -186,8 +181,6 @@ public class WhitelistScreen extends Screen {
         clientPacketListener.send(packet);
     }
 
-    // --- Scrolling ---
-
     private int maxRows() {
         return Math.max(activeList.size(), historyList.size());
     }
@@ -204,9 +197,6 @@ public class WhitelistScreen extends Screen {
         return (int) (scrollOffset * scrollableRows());
     }
 
-    // --- Rendering ---
-
-
     @Override
     public void renderBackground(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
         super.renderBackground(graphics, mouseX, mouseY, partialTick);
@@ -216,12 +206,6 @@ public class WhitelistScreen extends Screen {
     @Override
     public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
         super.render(graphics, mouseX, mouseY, partialTick);
-
-        // Blocking shapes
-//        graphics.fill(activeColX, listTop, activeColX + colWidth, listBottom, 0x44FF0000);
-//        graphics.fill(historyColX, listTop, historyColX + colWidth, listBottom, 0x440000FF);
-//        graphics.fill(scrollbarX, scrollbarTop, scrollbarX + SCROLLBAR_WIDTH, scrollbarBottom, 0x4400FF00);
-//        graphics.fill(midX - COLUMN_GAP / 2, listTop, midX + COLUMN_GAP / 2, listBottom, 0x44FFFF00);
 
         // Title
         graphics.drawString(this.font,
@@ -271,7 +255,6 @@ public class WhitelistScreen extends Screen {
         nameInput.render(graphics, mouseX, mouseY, partialTick);
     }
 
-    // --- Input ---
 
     @Override
     public boolean mouseClicked(double mouseX, double mouseY, int button) {

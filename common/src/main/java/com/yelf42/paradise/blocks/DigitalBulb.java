@@ -3,6 +3,7 @@ package com.yelf42.paradise.blocks;
 import com.mojang.serialization.MapCodec;
 import com.yelf42.paradise.Paradise;
 import com.yelf42.paradise.registry.ModBlocks;
+import com.yelf42.paradise.util.ParadiseDimensionUtil;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.server.level.ServerLevel;
@@ -49,7 +50,7 @@ public class DigitalBulb extends Block {
     public BlockState getStateForPlacement(BlockPlaceContext context) {
         BlockState defaultState = super.getStateForPlacement(context);
         Level level = context.getLevel();
-        boolean digital = level.dimensionTypeRegistration().is(Paradise.PARADISE_DIMENSIONS);
+        boolean digital = ParadiseDimensionUtil.isParadiseDimension(level);
         if (!digital || defaultState == null) return null;
         boolean chained = context.getLevel().getBlockState(context.getClickedPos().below()).is(ModBlocks.DIGITAL_BULB);
         return defaultState.setValue(CHAINED, chained);

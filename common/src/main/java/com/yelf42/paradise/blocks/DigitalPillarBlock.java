@@ -3,6 +3,7 @@ package com.yelf42.paradise.blocks;
 import com.mojang.serialization.MapCodec;
 import com.yelf42.paradise.Paradise;
 import com.yelf42.paradise.registry.ModBlocks;
+import com.yelf42.paradise.util.ParadiseDimensionUtil;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.ResourceKey;
@@ -28,7 +29,7 @@ public class DigitalPillarBlock extends Block {
 
     @Override
     public @Nullable BlockState getStateForPlacement(BlockPlaceContext context) {
-        boolean digital = context.getLevel().dimensionTypeRegistration().is(Paradise.PARADISE_DIMENSIONS);
+        boolean digital = ParadiseDimensionUtil.isParadiseDimension(context.getLevel());
         if (!digital) return null;
         return super.getStateForPlacement(context);
     }

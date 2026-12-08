@@ -1,6 +1,5 @@
 package com.yelf42.paradise.mixin;
 
-import com.yelf42.paradise.Paradise;
 import com.yelf42.paradise.client.renderer.ModClientModels;
 import net.minecraft.client.color.block.BlockColors;
 import net.minecraft.client.renderer.block.model.BlockModel;

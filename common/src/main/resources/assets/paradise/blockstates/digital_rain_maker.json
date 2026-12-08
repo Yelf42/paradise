@@ -1,0 +1,19 @@
+{
+  "variants": {
+    "facing=east": {
+      "model": "paradise:block/digital_rain_maker",
+      "y": 90
+    },
+    "facing=north": {
+      "model": "paradise:block/digital_rain_maker"
+    },
+    "facing=south": {
+      "model": "paradise:block/digital_rain_maker",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "paradise:block/digital_rain_maker",
+      "y": 270
+    }
+  }
+}

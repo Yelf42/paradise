@@ -1,7 +1,5 @@
 package com.yelf42.paradise.platform.services;
 
-import com.yelf42.paradise.dimensions.DimensionAddedCallback;
-import com.yelf42.paradise.dimensions.DimensionRemovedCallback;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
 import net.minecraft.core.particles.SimpleParticleType;
@@ -61,14 +59,6 @@ public interface IPlatformHelper {
     SimpleParticleType simpleParticleType();
 
     Holder<MobEffect> registerEffectForHolder(ResourceLocation id, MobEffect t);
-
-    void registerAddedEvent(DimensionAddedCallback listener);
-
-    void registerRemovedEvent(DimensionRemovedCallback listener);
-
-    void invokeRemovedEvent(@NotNull ResourceKey<Level> key, @NotNull ServerLevel level);
-
-    void invokeAddedEvent(@NotNull ResourceKey<Level> key, @NotNull ServerLevel level);
 
     void updateServerLevels(@NotNull ServerLevel level);
 }

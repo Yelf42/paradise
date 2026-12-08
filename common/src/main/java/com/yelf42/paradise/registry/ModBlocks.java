@@ -2,20 +2,24 @@ package com.yelf42.paradise.registry;
 
 import com.yelf42.paradise.Paradise;
 import com.yelf42.paradise.blocks.*;
+import com.yelf42.paradise.items.BlockItemWithTooltip;
+import com.yelf42.paradise.items.DigitalWaterBlockItem;
+import net.minecraft.ChatFormatting;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.food.FoodProperties;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.Rarity;
-import net.minecraft.world.level.block.Block;
-import net.minecraft.world.level.block.FlowerPotBlock;
-import net.minecraft.world.level.block.SoundType;
+import net.minecraft.world.level.block.*;
 import net.minecraft.world.level.block.state.BlockBehaviour;
 import net.minecraft.world.level.material.MapColor;
 import net.minecraft.world.level.material.PushReaction;
 
 import java.util.LinkedHashMap;
 import java.util.function.BiConsumer;
+import java.util.function.BiFunction;
 import java.util.function.Function;
 
 public class ModBlocks {
@@ -46,14 +50,16 @@ public class ModBlocks {
             new Item.Properties().rarity(Rarity.RARE)
     );
 
-    public static final Block DIGITAL_GRASS_SLAB_BLOCK = register(
-            "digital_grass_slab_block",
-            DigitalGrassSlabBlock::new,
+    public static final Block DIGITAL_GRASS_LAYER = register(
+            "digital_grass_layer",
+            DigitalGrassLayerBlock::new,
             BlockBehaviour.Properties.of()
                     .mapColor(MapColor.COLOR_GREEN)
+                    .replaceable()
+                    .forceSolidOff()
                     .strength(0.1F)
                     .sound(SoundType.GRASS)
-                    .isValidSpawn(((blockState, blockGetter, blockPos, entityType) -> false)),
+                    .isViewBlocking((p_187417_, p_187418_, p_187419_) -> p_187417_.getValue(SnowLayerBlock.LAYERS) >= 8),
             new Item.Properties().rarity(Rarity.RARE)
     );
 
@@ -94,6 +100,33 @@ public class ModBlocks {
                     .strength(0.1F)
                     .randomTicks()
                     .isValidSpawn(((blockState, blockGetter, blockPos, entityType) -> false)),
+            new Item.Properties().rarity(Rarity.RARE)
+    );
+
+    public static final Block DIGITAL_SKY = register(
+            "digital_sky",
+            DigitalSkyBlock::new,
+            BlockBehaviour.Properties.of()
+                    .mapColor(MapColor.COLOR_LIGHT_BLUE)
+                    .strength(0.1F)
+                    .isValidSpawn(((blockState, blockGetter, blockPos, entityType) -> false)),
+            new Item.Properties().rarity(Rarity.RARE)
+    );
+
+    public static final Block DIGITAL_WATER = register(
+            "digital_water",
+            DigitalWaterBlock::new,
+            BlockBehaviour.Properties.of()
+                    .mapColor(MapColor.COLOR_BLUE)
+                    .instabreak()
+                    .noLootTable()
+                    .noCollission()
+                    .isSuffocating(((blockState, blockGetter, blockPos) -> false))
+                    .isViewBlocking(((blockState, blockGetter, blockPos) -> false))
+                    .noTerrainParticles()
+                    .sound(SoundType.WET_SPONGE)
+                    .isValidSpawn(((blockState, blockGetter, blockPos, entityType) -> false)),
+            DigitalWaterBlockItem::new,
             new Item.Properties().rarity(Rarity.RARE)
     );
 
@@ -187,7 +220,7 @@ public class ModBlocks {
             new Item.Properties().rarity(Rarity.RARE)
     );
 
-    public static final Block DIGITAL_UPLOADER = register(
+    public static final Block DIGITAL_UPLOADER = registerWithTooltip(
             "digital_uploader",
             DigitalUploaderBlock::new,
             BlockBehaviour.Properties.of()
@@ -196,7 +229,8 @@ public class ModBlocks {
                     .noTerrainParticles()
                     .pushReaction(PushReaction.BLOCK)
                     .isValidSpawn(((blockState, blockGetter, blockPos, entityType) -> false)),
-            new Item.Properties().rarity(Rarity.RARE)
+            new Item.Properties().rarity(Rarity.RARE),
+            Component.translatable("tooltip.item.digital_uploader").withStyle(ChatFormatting.GRAY)
     );
 
     public static final Block EMERGENCY_EXIT = registerCreative("emergency_exit",
@@ -229,17 +263,18 @@ public class ModBlocks {
             new Item.Properties().rarity(Rarity.RARE)
     );
 
-    public static final Block DIGITAL_WHITELISTER = register(
+    public static final Block DIGITAL_WHITELISTER = registerWithTooltip(
             "digital_whitelister",
             DigitalWhitelister::new,
             BlockBehaviour.Properties.of()
                     .mapColor(MapColor.QUARTZ)
                     .strength(0.0F)
                     .isValidSpawn(((blockState, blockGetter, blockPos, entityType) -> false)),
-            new Item.Properties().rarity(Rarity.RARE)
+            new Item.Properties().rarity(Rarity.RARE),
+            Component.translatable("tooltip.item.digital_whitelister").withStyle(ChatFormatting.GRAY)
     );
 
-    public static final Block DIGITAL_INTRUDER_DETECTOR = register(
+    public static final Block DIGITAL_INTRUDER_DETECTOR = registerWithTooltip(
             "digital_intruder_detector",
             DigitalIntruderDetector::new,
             BlockBehaviour.Properties.of()
@@ -247,15 +282,64 @@ public class ModBlocks {
                     .strength(0.1F)
                     .lightLevel((state) -> state.getValue(DigitalIntruderDetector.DETECTED) ? 15 : 0)
                     .isValidSpawn(((blockState, blockGetter, blockPos, entityType) -> false)),
-            new Item.Properties().rarity(Rarity.RARE)
+            new Item.Properties().rarity(Rarity.RARE),
+            Component.translatable("tooltip.item.digital_intruder_detector").withStyle(ChatFormatting.GRAY)
     );
 
-    public static final Block DIGITAL_TRANSIT_RECORD = register(
+    public static final Block DIGITAL_TRANSIT_RECORD = registerWithTooltip(
             "digital_transit_record",
             DigitalTransitRecord::new,
             BlockBehaviour.Properties.of()
                     .mapColor(MapColor.QUARTZ)
                     .lightLevel((state) -> 12)
+                    .strength(0.1F)
+                    .isValidSpawn(((blockState, blockGetter, blockPos, entityType) -> false)),
+            new Item.Properties().rarity(Rarity.RARE),
+            Component.translatable("tooltip.item.digital_transit_record").withStyle(ChatFormatting.GRAY)
+    );
+
+    public static final Block DIGITAL_TINTER = register(
+            "digital_tinter",
+            DigitalTinter::new,
+            BlockBehaviour.Properties.of()
+                    .mapColor(MapColor.QUARTZ)
+                    .lightLevel((state) -> 12)
+                    .noOcclusion()
+                    .strength(0.1F)
+                    .isValidSpawn(((blockState, blockGetter, blockPos, entityType) -> false)),
+            new Item.Properties().rarity(Rarity.RARE)
+    );
+
+    public static final Block DIGITAL_FOG_MACHINE = register(
+            "digital_fog_machine",
+            DigitalFogMachine::new,
+            BlockBehaviour.Properties.of()
+                    .mapColor(MapColor.QUARTZ)
+                    .noOcclusion()
+                    .lightLevel((state) -> 12)
+                    .strength(0.1F)
+                    .isValidSpawn(((blockState, blockGetter, blockPos, entityType) -> false)),
+            new Item.Properties().rarity(Rarity.RARE)
+    );
+
+    public static final Block DIGITAL_SKY_GENERATOR = register(
+            "digital_sky_generator",
+            DigitalSkyGenerator::new,
+            BlockBehaviour.Properties.of()
+                    .mapColor(MapColor.QUARTZ)
+                    .noOcclusion()
+                    .lightLevel((state) -> 12)
+                    .strength(0.1F)
+                    .isValidSpawn(((blockState, blockGetter, blockPos, entityType) -> false)),
+            new Item.Properties().rarity(Rarity.RARE)
+    );
+
+    public static final Block DIGITAL_RAIN_MAKER = register(
+            "digital_rain_maker",
+            DigitalRainMaker::new,
+            BlockBehaviour.Properties.of()
+                    .mapColor(MapColor.QUARTZ)
+                    .noOcclusion()
                     .strength(0.1F)
                     .isValidSpawn(((blockState, blockGetter, blockPos, entityType) -> false)),
             new Item.Properties().rarity(Rarity.RARE)
@@ -285,7 +369,7 @@ public class ModBlocks {
             new Item.Properties().rarity(Rarity.UNCOMMON)
     );
 
-    public static final Block DATA_DOWNLOADER = register(
+    public static final Block DATA_DOWNLOADER = registerWithTooltip(
             "data_downloader",
             DataDownloaderBlock::new,
             BlockBehaviour.Properties.of()
@@ -294,7 +378,8 @@ public class ModBlocks {
                     .noTerrainParticles()
                     .pushReaction(PushReaction.BLOCK)
                     .isValidSpawn(((blockState, blockGetter, blockPos, entityType) -> false)),
-            new Item.Properties().rarity(Rarity.UNCOMMON)
+            new Item.Properties().rarity(Rarity.UNCOMMON),
+            Component.translatable("tooltip.item.data_downloader").withStyle(ChatFormatting.GRAY)
     );
 
     public static final Block DATA_CORE = registerCreative(
@@ -340,7 +425,7 @@ public class ModBlocks {
             new Item.Properties().rarity(Rarity.UNCOMMON)
     );
 
-    public static final Block DATA_READER = register(
+    public static final Block DATA_READER = registerWithTooltip(
             "data_reader",
             DataReaderBlock::new,
             BlockBehaviour.Properties.of()
@@ -351,13 +436,30 @@ public class ModBlocks {
                     .lightLevel((state) -> (state.getValue(DataReaderBlock.HAS_DISC)) * 6)
                     .sound(SoundType.METAL)
                     .pushReaction(PushReaction.BLOCK),
-            new Item.Properties().rarity(Rarity.UNCOMMON)
+            new Item.Properties().rarity(Rarity.UNCOMMON),
+            Component.translatable("tooltip.item.data_reader").withStyle(ChatFormatting.GRAY)
     );
 
     public static Block register(String name, Function<BlockBehaviour.Properties, Block> factory, BlockBehaviour.Properties settings, Item.Properties itemSettings) {
         Block block = factory.apply(settings);
         REGISTERED_BLOCKS.put(name, block);
         REGISTERED_BLOCK_ITEMS.put(name, new BlockItem(block, itemSettings));
+        return block;
+    }
+
+    public static Block registerWithTooltip(String name, Function<BlockBehaviour.Properties, Block> factory, BlockBehaviour.Properties settings, Item.Properties itemSettings, MutableComponent tooltip) {
+        Block block = factory.apply(settings);
+        REGISTERED_BLOCKS.put(name, block);
+        REGISTERED_BLOCK_ITEMS.put(name, new BlockItemWithTooltip(block, itemSettings, tooltip));
+        return block;
+    }
+
+    public static Block register(String name, Function<BlockBehaviour.Properties, Block> factory, BlockBehaviour.Properties settings, BiFunction<Block, Item.Properties, Item> itemFactory, Item.Properties itemProperties) {
+        Block block = factory.apply(settings);
+        REGISTERED_BLOCKS.put(name, block);
+
+        var item = itemFactory.apply(block, itemProperties);
+        REGISTERED_BLOCK_ITEMS.put(name, item);
         return block;
     }
 

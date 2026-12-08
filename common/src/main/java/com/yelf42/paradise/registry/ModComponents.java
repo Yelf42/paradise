@@ -21,22 +21,22 @@ import java.util.function.Consumer;
 public class ModComponents {
 
     // Item components
-    public static final DataComponentType<DimensionAddressComponent> DIMENSION_ADDRESS = DataComponentType.<DimensionAddressComponent>builder().persistent(DimensionAddressComponent.CODEC).build();
-    public record DimensionAddressComponent(ResourceLocation address) implements TooltipProvider {
-        public static final Codec<DimensionAddressComponent> CODEC = RecordCodecBuilder.create(builder -> {
-            return builder.group(
-                    ResourceLocation.CODEC.fieldOf("address").forGetter(DimensionAddressComponent::address)
-            ).apply(builder, DimensionAddressComponent::new);
-        });
+        public static final DataComponentType<DimensionAddressComponent> DIMENSION_ADDRESS = DataComponentType.<DimensionAddressComponent>builder().persistent(DimensionAddressComponent.CODEC).build();
+        public record DimensionAddressComponent(ResourceLocation address) implements TooltipProvider {
+            public static final Codec<DimensionAddressComponent> CODEC = RecordCodecBuilder.create(builder -> {
+                return builder.group(
+                        ResourceLocation.CODEC.fieldOf("address").forGetter(DimensionAddressComponent::address)
+                ).apply(builder, DimensionAddressComponent::new);
+            });
 
-        // Address should only contain numbers, lowercase letters, underscores
+            // Address should only contain numbers, lowercase letters, underscores
 
-        @Override
-        public void addToTooltip(Item.TooltipContext tooltipContext, Consumer<Component> tooltip, TooltipFlag tooltipFlag) {
-            String print = (address.getPath().isEmpty()) ? "Empty" : address.getPath().toUpperCase();
-            tooltip.accept(Component.literal(print).withStyle(ChatFormatting.AQUA));
+            @Override
+            public void addToTooltip(Item.TooltipContext tooltipContext, Consumer<Component> tooltip, TooltipFlag tooltipFlag) {
+                String print = (address.getPath().isEmpty()) ? "Empty" : address.getPath().toUpperCase();
+                tooltip.accept(Component.literal(print).withStyle(ChatFormatting.AQUA));
+            }
         }
-    }
 
     public static final DataComponentType<DownloaderAddressComponent> DOWNLOADER_ADDRESS = DataComponentType.<DownloaderAddressComponent>builder().persistent(DownloaderAddressComponent.CODEC).build();
     public record DownloaderAddressComponent(String address) implements TooltipProvider {

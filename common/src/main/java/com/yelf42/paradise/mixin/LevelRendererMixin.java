@@ -8,7 +8,10 @@ import com.mojang.blaze3d.vertex.*;
 import com.yelf42.paradise.Paradise;
 import com.yelf42.paradise.client.ModRenderTypes;
 import com.yelf42.paradise.client.renderer.ParadiseSkyRenderer;
+import com.yelf42.paradise.client.renderer.ParadiseWeatherRenderer;
+import com.yelf42.paradise.dimensions.settings.*;
 import com.yelf42.paradise.registry.ModItems;
+import com.yelf42.paradise.util.ParadiseDimensionUtil;
 import net.minecraft.Util;
 import net.minecraft.client.Camera;
 import net.minecraft.client.DeltaTracker;
@@ -17,16 +20,15 @@ import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.renderer.*;
 import net.minecraft.client.renderer.culling.Frustum;
 import net.minecraft.client.renderer.texture.OverlayTexture;
-import net.minecraft.core.registries.Registries;
-import net.minecraft.resources.ResourceKey;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.Mth;
+import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.item.Items;
 import net.minecraft.world.level.border.WorldBorder;
+import net.minecraft.world.level.material.FogType;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import org.joml.*;
@@ -112,7 +114,7 @@ public class LevelRendererMixin {
                                      Camera camera, GameRenderer gameRenderer, LightTexture lightTexture,
                                      Matrix4f frustumMatrix, Matrix4f projectionMatrix, CallbackInfo ci) {
 
-        if (!level.dimensionTypeRegistration().is(Paradise.PARADISE_DIMENSIONS)) return;
+        if (!ParadiseDimensionUtil.isParadiseDimension(level)) return;
         if (ModRenderTypes.pixelizeShader == null) return;
 
         MultiBufferSource.BufferSource bufferSource = this.renderBuffers.bufferSource();
@@ -244,83 +246,87 @@ public class LevelRendererMixin {
         return result;
     }
 
+    @Inject(method = "renderSnowAndRain", at = @At("HEAD"), cancellable = true)
+    private void paradise$renderWeather(LightTexture lightTexture, float partialTick, double cameraX, double cameraY, double cameraZ, CallbackInfo ci) {
+        if (level == null) {
+            return;
+        }
 
-    @Unique
-    private static final ResourceLocation CLOUDS_TEXTURE = Paradise.identifier("textures/environment/clouds.png");
-    @Unique
-    private static final Vector3f PARADISE_SKY = new Vector3f(60/ 255.0f, 119/ 255.0f, 239/ 255.0f);
-    @Unique
-    private static final Vector3f PARADISE_SKY_REFLECTION = new Vector3f(30/ 255.0f, 100/ 255.0f, 239/ 255.0f);
-    @Unique
-    private static final Vector2f SCROLL_DIRECTION_NORMAL = new Vector2f(0.0f, 1.0f);
+        ParadiseDimensionSettings dimensionSettings = ParadiseDimensionUtil.getSettings(level);
 
-    @Unique
-    private static final ResourceLocation ERROR_TEXTURE = Paradise.identifier("textures/environment/error_sky.png");
-    @Unique
-    private static final Vector3f ERROR_SKY = new Vector3f(255/ 255.0f, 0/ 255.0f, 0/ 255.0f);
-    @Unique
-    private static final Vector3f ERROR_SKY_REFLECTION = new Vector3f(200/ 255.0f, 0/ 255.0f, 0/ 255.0f);
-    @Unique
-    private static final Vector2f SCROLL_DIRECTION_ERROR = new Vector2f(0.5f, 0.5f);
+        if (dimensionSettings == null) {
+            return;
+        }
 
+        ci.cancel();
 
-    @Unique
-    private static final Vector3f PARADISE_SKY_NIGHT = new Vector3f(1.5f/ 255.0f, 3/ 255.0f, 6/ 255.0f);
-    @Unique
-    private static final Vector3f PARADISE_SKY_NIGHT_REFLECTION = new Vector3f(1/ 255.0f, 1/ 255.0f, 2/ 255.0f);
+        dimensionSettings.visualSettings().weatherSettings().ifPresent(weather ->
+                ParadiseWeatherRenderer.render(lightTexture, level, partialTick, cameraX, cameraY, cameraZ, weather)
+        );
+    }
 
     @Inject(method = "renderSky", at = @At("HEAD"), cancellable = true)
     private void onRenderSky(Matrix4f frustumMatrix, Matrix4f projectionMatrix, float partialTick, Camera camera, boolean isFoggy, Runnable skyFogSetup, CallbackInfo ci) {
-        if (level.dimensionTypeRegistration().is(Paradise.PARADISE_DIMENSIONS)) {
-            ci.cancel();
+        if (!ParadiseDimensionUtil.isParadiseDimension(level)) return;
+        skyFogSetup.run();
+        ci.cancel();
 
-            RenderSystem.disableDepthTest();
-            RenderSystem.depthMask(false);
+        RenderSystem.disableDepthTest();
+        RenderSystem.depthMask(false);
 
-            PoseStack poseStack = new PoseStack();
-            poseStack.mulPose(camera.rotation().conjugate(new Quaternionf()));
+        PoseStack poseStack = new PoseStack();
+        poseStack.mulPose(camera.rotation().conjugate(new Quaternionf()));
 
-            if (this.level.dimensionTypeRegistration().is(
-                    ResourceKey.create(Registries.DIMENSION_TYPE,
-                            Paradise.identifier("paradise_dimension")))) {
+        VisualSettings settings = ParadiseDimensionUtil.getSettings(level).visualSettings();
 
-                RenderSystem.clearColor(PARADISE_SKY.x, PARADISE_SKY.y, PARADISE_SKY.z, 1.0f);
-                RenderSystem.clear(GL11.GL_COLOR_BUFFER_BIT, Minecraft.ON_OSX);
-                ParadiseSkyRenderer.renderFadingTexture(poseStack, partialTick, level, 48, false, 1.0f, CLOUDS_TEXTURE, SCROLL_DIRECTION_NORMAL);
-            } else if (this.level.dimensionTypeRegistration().is(
-                    ResourceKey.create(Registries.DIMENSION_TYPE,
-                            Paradise.identifier("paradise_dimension_night")))) {
+        var backgroundColor = settings.fogSettings()
+                .map(FogSettings::color)
+                .orElse(settings.skySettings().skyColor());
 
-                RenderSystem.clearColor(PARADISE_SKY_NIGHT.x, PARADISE_SKY_NIGHT.y, PARADISE_SKY_NIGHT.z, 1.0f);
-                RenderSystem.clear(GL11.GL_COLOR_BUFFER_BIT, Minecraft.ON_OSX);
+        RenderSystem.clearColor(
+                backgroundColor.r(),
+                backgroundColor.g(),
+                backgroundColor.b(),
+                backgroundColor.a()
+        );
+        RenderSystem.clear(GL11.GL_COLOR_BUFFER_BIT, Minecraft.ON_OSX);
 
-                RenderSystem.setShaderColor(1f, 1f, 1f, 1f);
-                this.starBuffer.bind();
-                this.starBuffer.drawWithShader(poseStack.last().pose(), projectionMatrix, GameRenderer.getPositionShader());
-                VertexBuffer.unbind();
+        Vec2f scrollDirection = settings.skySettings().scrollDirection();
+        if (settings.skySettings().skyType() == SkyType.FISH) {
+            float rotation = Vec2f.getYRotation(scrollDirection);
+            poseStack.mulPose(new Quaternionf().rotateY(rotation));
 
-                RenderSystem.setShaderColor(1f, 1f, 1f, 1f);
-            } else if (this.level.dimensionTypeRegistration().is(
-                    ResourceKey.create(Registries.DIMENSION_TYPE,
-                            Paradise.identifier("paradise_dimension_error")))) {
-
-                RenderSystem.clearColor(ERROR_SKY.x, ERROR_SKY.y, ERROR_SKY.z, 1.0f);
-                RenderSystem.clear(GL11.GL_COLOR_BUFFER_BIT, Minecraft.ON_OSX);
-                ParadiseSkyRenderer.renderFadingTexture(poseStack, partialTick, level, 48, false, 1.0f, ERROR_TEXTURE, SCROLL_DIRECTION_ERROR);
-            }
-
-            RenderSystem.disableBlend();
-            RenderSystem.depthMask(true);
-            RenderSystem.enableDepthTest();
-            RenderSystem.clearColor(0.0f, 0.0f, 0.0f, 1.0f);
+            float cos = Mth.cos(rotation);
+            float sin = Mth.sin(rotation);
+            scrollDirection = new Vec2f(scrollDirection.x() * cos - scrollDirection.y() * sin, scrollDirection.x() * sin + scrollDirection.y() * cos);
         }
 
+        if (settings.skySettings().skyType().getTexture() != null) {
+            ParadiseSkyRenderer.renderFadingTexture(poseStack, partialTick, level, 48, false, 1.0f, settings.skySettings().skyType().getTexture(), scrollDirection, settings.fogSettings().isPresent());
+        }
+
+        ParadiseSkyRenderer.renderCelestialBodies(poseStack, settings);
+
+        if (settings.skySettings().skyType() == SkyType.STARRY) {
+            RenderSystem.setShaderColor(1f, 1f, 1f, 1f);
+            this.starBuffer.bind();
+            this.starBuffer.drawWithShader(poseStack.last().pose(), projectionMatrix, GameRenderer.getPositionShader());
+            VertexBuffer.unbind();
+
+            RenderSystem.setShaderColor(1f, 1f, 1f, 1f);
+        }
+
+
+        RenderSystem.disableBlend();
+        RenderSystem.depthMask(true);
+        RenderSystem.enableDepthTest();
+        RenderSystem.clearColor(0.0f, 0.0f, 0.0f, 1.0f);
 
     }
 
     @Inject(method = "renderClouds", at = @At("HEAD"), cancellable = true)
     private void onRenderClouds(PoseStack poseStack, Matrix4f frustumMatrix, Matrix4f projectionMatrix, float partialTick, double camX, double camY, double camZ, CallbackInfo ci) {
-        if (level.dimensionTypeRegistration().is(Paradise.PARADISE_DIMENSIONS)) {
+        if (ParadiseDimensionUtil.isParadiseDimension(level)) {
             ci.cancel();
         }
     }
@@ -332,31 +338,40 @@ public class LevelRendererMixin {
 
         if (level == null) return;
 
-        if (level.dimensionTypeRegistration().is(Paradise.PARADISE_DIMENSIONS)) {
+        if (ParadiseDimensionUtil.isParadiseDimension(level)) {
             RenderSystem.enableBlend();
             RenderSystem.defaultBlendFunc();
             RenderSystem.disableCull();
 
             PoseStack groundPose = new PoseStack();
-            // Apply camera rotation so it stays fixed in world space
             groundPose.mulPose(camera.rotation().conjugate(new Quaternionf()));
             float groundY = (float)(0.0 - camera.getPosition().y);
             float partialTick = deltaTracker.getGameTimeDeltaPartialTick(false);
 
-            if (level.dimensionTypeRegistration().is(
-                    ResourceKey.create(Registries.DIMENSION_TYPE,
-                            Paradise.identifier("paradise_dimension")))) {
+            VisualSettings settings = ParadiseDimensionUtil.getSettings(level).visualSettings();
 
-                ParadiseSkyRenderer.renderSolidQuad(groundPose, groundY + 0.98F, PARADISE_SKY, PARADISE_SKY_REFLECTION);
+            Color4f skyColor = settings.fogSettings()
+                    .map(FogSettings::color)
+                    .orElse(settings.skySettings().skyColor());
+            ParadiseSkyRenderer.renderSolidQuad(groundPose, groundY + 0.98F, skyColor, skyColor.darken(), settings.fogSettings());
+
+            Vec2f scrollDirection = settings.skySettings().scrollDirection();
+            if (settings.skySettings().skyType() == SkyType.FISH) {
+                float rotation = Vec2f.getYRotation(scrollDirection);
+                groundPose.mulPose(new Quaternionf().rotateY(rotation));
+
+                float cos = Mth.cos(rotation);
+                float sin = Mth.sin(rotation);
+                scrollDirection = new Vec2f(scrollDirection.x() * cos - scrollDirection.y() * sin, scrollDirection.x() * sin + scrollDirection.y() * cos);
+            }
+
+            if (settings.skySettings().skyType().getTexture() != null) {
+
                 RenderSystem.disableDepthTest();
-                ParadiseSkyRenderer.renderFadingTexture(groundPose, partialTick, level, groundY, true, 0.7F, CLOUDS_TEXTURE, SCROLL_DIRECTION_NORMAL);
+                ParadiseSkyRenderer.renderFadingTexture(groundPose, partialTick, level, groundY, true, 0.7F, settings.skySettings().skyType().getTexture(), scrollDirection, settings.fogSettings().isPresent());
                 RenderSystem.enableDepthTest();
 
-            } else if (level.dimensionTypeRegistration().is(
-                    ResourceKey.create(Registries.DIMENSION_TYPE,
-                            Paradise.identifier("paradise_dimension_night")))) {
-
-                ParadiseSkyRenderer.renderSolidQuad(groundPose, groundY + 0.98F, PARADISE_SKY_NIGHT, PARADISE_SKY_NIGHT_REFLECTION);
+            } else if (settings.skySettings().skyType() == SkyType.STARRY) {
 
                 RenderSystem.depthMask(false);
                 RenderSystem.depthFunc(GL11.GL_GEQUAL);
@@ -379,15 +394,6 @@ public class LevelRendererMixin {
                 RenderSystem.depthFunc(GL11.GL_LEQUAL);
                 RenderSystem.depthMask(true);
 
-            } else if (level.dimensionTypeRegistration().is(
-                    ResourceKey.create(Registries.DIMENSION_TYPE,
-                            Paradise.identifier("paradise_dimension_error")))) {
-
-                ParadiseSkyRenderer.renderSolidQuad(groundPose, groundY + 0.98F, ERROR_SKY, ERROR_SKY_REFLECTION);
-                RenderSystem.disableDepthTest();
-                ParadiseSkyRenderer.renderFadingTexture(groundPose, partialTick, level, groundY, true, 0.7F, ERROR_TEXTURE, SCROLL_DIRECTION_ERROR);
-                RenderSystem.enableDepthTest();
-
             }
 
             RenderSystem.enableCull();
@@ -395,10 +401,29 @@ public class LevelRendererMixin {
         }
     }
 
+    @Unique
+    private static boolean paradise$shouldHideSkyElements(Camera camera, boolean isFoggy) {
+        if (isFoggy) {
+            return true;
+        }
+
+        FogType fogType = camera.getFluidInCamera();
+
+        if (fogType == FogType.LAVA || fogType == FogType.POWDER_SNOW) {
+            return true;
+        }
+
+        Entity entity = camera.getEntity();
+
+        return entity instanceof LivingEntity living
+                && (living.hasEffect(MobEffects.BLINDNESS)
+                || living.hasEffect(MobEffects.DARKNESS));
+    }
+
         @Inject(method = "renderWorldBorder", at = @At("HEAD"), cancellable = true)
     private void onRenderWorldBorder(Camera camera, CallbackInfo ci) {
         if (level == null) return;
-        if (!level.dimensionTypeRegistration().is(Paradise.PARADISE_DIMENSIONS)) return;
+        if (!ParadiseDimensionUtil.isParadiseDimension(level)) return;
         ci.cancel();
 
         WorldBorder border = this.level.getWorldBorder();

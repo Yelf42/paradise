@@ -1,8 +1,10 @@
 package com.yelf42.paradise.items;
 
-import com.yelf42.paradise.Paradise;
+import com.yelf42.paradise.blocks.DigitalGrassLayerBlock;
 import com.yelf42.paradise.blocks.DigitalSculpture;
 import com.yelf42.paradise.registry.ModBlocks;
+import com.yelf42.paradise.registry.ModParticles;
+import com.yelf42.paradise.util.ParadiseDimensionUtil;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -15,7 +17,6 @@ import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.animal.Sheep;
-import net.minecraft.world.entity.animal.Wolf;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.DyeColor;
 import net.minecraft.world.item.Item;
@@ -24,6 +25,8 @@ import net.minecraft.world.item.TooltipFlag;
 import net.minecraft.world.item.context.UseOnContext;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.HorizontalDirectionalBlock;
 import net.minecraft.world.level.block.entity.BaseContainerBlockEntity;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
@@ -49,6 +52,13 @@ public class GardeningStaffItem extends Item {
             Integer idx = indexMap.get(current);
             if (idx == null) return null;
             return list.get((idx + 1) % list.size());
+        }
+
+        public T previous(T current) {
+            if (list.isEmpty()) return null;
+            Integer idx = indexMap.get(current);
+            if (idx == null) return null;
+            return list.get((idx - 1 + list.size()) % list.size());
         }
 
         public boolean contains(T item) {
@@ -80,6 +90,18 @@ public class GardeningStaffItem extends Item {
             ModBlocks.DIGITAL_VOLUME_BARRIER,
             ModBlocks.DIGITAL_GRASS_BARRIER,
             ModBlocks.DIGITAL_PILLAR_BARRIER
+    ));
+
+    private static final CyclicOrderedSet<Block> QUERY_SETTING_BLOCKS = new CyclicOrderedSet<>(List.of(
+            ModBlocks.DIGITAL_SKY_GENERATOR,
+            ModBlocks.DIGITAL_TINTER,
+            ModBlocks.DIGITAL_RAIN_MAKER,
+            ModBlocks.DIGITAL_FOG_MACHINE,
+            Blocks.CRAFTING_TABLE
+    ));
+
+    private static final CyclicOrderedSet<Integer> QUERY_DIGITAL_GRASS_LAYERS = new CyclicOrderedSet<>(List.of(
+            1,2,3,4,5,6,7,8
     ));
 
     private static final CyclicOrderedSet<DyeColor> QUERY_DYE_COLORS = new CyclicOrderedSet<>(List.of(
@@ -115,7 +137,7 @@ public class GardeningStaffItem extends Item {
         Level level = context.getLevel();
         boolean clientSide = level.isClientSide();
 
-        if (!level.dimensionTypeRegistration().is(Paradise.PARADISE_DIMENSIONS)) {
+        if (!ParadiseDimensionUtil.isParadiseDimension(level)) {
             return InteractionResult.PASS;
         }
 
@@ -176,6 +198,39 @@ public class GardeningStaffItem extends Item {
                 serverLevel.setBlock(pos, state.setValue(DigitalSculpture.ROTATION, (state.getValue(DigitalSculpture.ROTATION) + 1) % 8), 2);
             }
             return InteractionResult.sidedSuccess(clientSide);
+
+        // Rotate settings blocks from crafting table
+        } else if (QUERY_SETTING_BLOCKS.contains(state.getBlock())) {
+            Block newBlock = QUERY_SETTING_BLOCKS.next(state.getBlock());
+            if (newBlock == null) return InteractionResult.PASS;
+            if (level instanceof ServerLevel serverLevel) {
+                BlockState newState = newBlock.withPropertiesOf(state);
+                if (newState.hasProperty(HorizontalDirectionalBlock.FACING)) {
+                    newState = newState.setValue(HorizontalDirectionalBlock.FACING, context.getHorizontalDirection().getOpposite());
+                }
+                serverLevel.setBlock(pos, newState, 2);
+                serverLevel.sendParticles(ModParticles.BITS, pos.getX() + 0.5f, pos.getY() + 0.5f, pos.getZ() + 0.5f, 10, 0.5f, 0.5f, 0.5f, 0.0f);
+            }
+            return InteractionResult.sidedSuccess(clientSide);
+        }
+
+        // Digital Grass Layers
+        if (state.is(ModBlocks.DIGITAL_GRASS_BLOCK) || state.is(ModBlocks.DIGITAL_GRASS_LAYER)) {
+            int layerHeight = state.is(ModBlocks.DIGITAL_GRASS_BLOCK) ? 8 : state.getValue(DigitalGrassLayerBlock.LAYERS);
+            if ((layerHeight == 1 && context.isSecondaryUseActive()) || (layerHeight == DigitalGrassLayerBlock.MAX_HEIGHT && !context.isSecondaryUseActive())) {
+                return InteractionResult.PASS;
+            }
+            if (QUERY_DIGITAL_GRASS_LAYERS.contains(layerHeight)) {
+                int newHeight = context.isSecondaryUseActive() ? QUERY_DIGITAL_GRASS_LAYERS.previous(layerHeight) :  QUERY_DIGITAL_GRASS_LAYERS.next(layerHeight);
+                if (level instanceof ServerLevel serverLevel) {
+                    if (state.is(ModBlocks.DIGITAL_GRASS_LAYER)) {
+                        BlockState newState = state.setValue(DigitalGrassLayerBlock.LAYERS, newHeight);
+                        serverLevel.setBlock(pos, newState, 2);
+                    } else {
+                        serverLevel.setBlock(pos, ModBlocks.DIGITAL_GRASS_LAYER.defaultBlockState().setValue(DigitalGrassLayerBlock.LAYERS, newHeight), 2);
+                    }
+                }
+            }
         }
 
         return InteractionResult.PASS;

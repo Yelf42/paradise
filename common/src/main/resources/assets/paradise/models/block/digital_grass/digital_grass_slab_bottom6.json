@@ -1,6 +1,0 @@
-{
-  "parent": "paradise:block/digital_grass_slab_bottom_parent",
-  "textures": {
-    "0": "paradise:block/digital_grass6"
-  }
-}

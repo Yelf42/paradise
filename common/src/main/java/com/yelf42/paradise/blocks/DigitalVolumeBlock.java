@@ -3,6 +3,7 @@ package com.yelf42.paradise.blocks;
 import com.mojang.serialization.MapCodec;
 import com.yelf42.paradise.Paradise;
 import com.yelf42.paradise.registry.ModBlocks;
+import com.yelf42.paradise.util.ParadiseDimensionUtil;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.ResourceKey;
@@ -28,16 +29,14 @@ public class DigitalVolumeBlock extends Block {
 
     @Override
     public @Nullable BlockState getStateForPlacement(BlockPlaceContext context) {
-        boolean digital = context.getLevel().dimensionTypeRegistration().is(Paradise.PARADISE_DIMENSIONS);
+        boolean digital = ParadiseDimensionUtil.isParadiseDimension(context.getLevel());
         if (!digital) return null;
         return super.getStateForPlacement(context);
     }
 
     @Override
     protected void randomTick(BlockState state, ServerLevel level, BlockPos pos, RandomSource random) {
-        if (level.dimensionTypeRegistration().is(
-                ResourceKey.create(Registries.DIMENSION_TYPE,
-                        Paradise.identifier("paradise_dimension")))) {
+        if (ParadiseDimensionUtil.isParadiseDimension(level)) {
             if (neighborsAir(level, pos) && neighborsDigitalGrass(level, pos)) {
                 boolean barrier = state.is(ModBlocks.DIGITAL_VOLUME_BARRIER);
                 level.setBlock(pos, barrier ? ModBlocks.DIGITAL_GRASS_BARRIER.defaultBlockState() : ModBlocks.DIGITAL_GRASS_BLOCK.defaultBlockState(), 3);

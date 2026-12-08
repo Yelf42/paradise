@@ -1,8 +1,0 @@
-{
-  "parent": "minecraft:block/slab",
-  "textures": {
-    "bottom": "paradise:block/digital_grass1",
-    "side": "paradise:block/digital_grass1",
-    "top": "paradise:block/digital_grass1"
-  }
-}

@@ -1,11 +1,12 @@
 package com.yelf42.paradise.dimensions;
 
 import com.google.common.collect.ImmutableList;
+import com.mojang.serialization.Codec;
 import com.mojang.serialization.MapCodec;
+import com.mojang.serialization.codecs.RecordCodecBuilder;
 import com.yelf42.paradise.Paradise;
 import com.yelf42.paradise.blocks.DigitalGrassBarrierBlock;
 import com.yelf42.paradise.blocks.DigitalGrassBlock;
-import com.yelf42.paradise.blocks.DigitalGrassSlabBlock;
 import com.yelf42.paradise.registry.ModBlockEntities;
 import com.yelf42.paradise.registry.ModBlocks;
 import net.minecraft.core.BlockPos;
@@ -13,6 +14,7 @@ import net.minecraft.core.RegistryAccess;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.WorldGenRegion;
+import net.minecraft.util.Mth;
 import net.minecraft.world.level.*;
 import net.minecraft.world.level.biome.BiomeManager;
 import net.minecraft.world.level.biome.BiomeSource;
@@ -20,6 +22,7 @@ import net.minecraft.world.level.biome.FixedBiomeSource;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.level.chunk.ChunkAccess;
 import net.minecraft.world.level.chunk.ChunkGenerator;
 import net.minecraft.world.level.levelgen.*;
@@ -35,29 +38,41 @@ import java.util.concurrent.CompletableFuture;
 public class ParadiseChunkGenerator extends ChunkGenerator {
 
     private final String level;
+    private final long noiseSeed;
+    private final PerlinSimplexNoise noise;
 
     public ParadiseChunkGenerator(RegistryAccess registryAccess, ResourceKey<Level> level) {
         this(new FixedBiomeSource(
-                registryAccess.registryOrThrow(Registries.BIOME)
-                        .getHolderOrThrow(ResourceKey.create(Registries.BIOME, Paradise.identifier("digital")))
-        ), level.location().getPath());
+                registryAccess.registryOrThrow(Registries.BIOME).getHolderOrThrow(
+                        ResourceKey.create(Registries.BIOME, Paradise.identifier("digital"))
+                                )
+                ),
+                level.location().getPath(),
+                new Random().nextLong()
+        );
     }
 
-    private final WorldgenRandom random;
-    private final PerlinSimplexNoise noise;
-
-    private ParadiseChunkGenerator(BiomeSource biomeSource, String level) {
+    private ParadiseChunkGenerator(BiomeSource biomeSource, String level, long noiseSeed) {
         super(biomeSource);
-        this.random = new WorldgenRandom(new LegacyRandomSource(new Random().nextLong()));
-        this.noise = new PerlinSimplexNoise(this.random, ImmutableList.of(0, 0, 0)); // 3 octaves
+
         this.level = level;
+        this.noiseSeed = noiseSeed;
+
+        WorldgenRandom random = new WorldgenRandom(new LegacyRandomSource(noiseSeed));
+
+        this.noise = new PerlinSimplexNoise(random, ImmutableList.of(0, 0, 0));
     }
 
-    public static final MapCodec<ParadiseChunkGenerator> CODEC = MapCodec.unit(
-            () -> new ParadiseChunkGenerator(null, "")
-    );
+    public static final MapCodec<ParadiseChunkGenerator> CODEC =
+            RecordCodecBuilder.mapCodec(instance -> instance.group(
+                    BiomeSource.CODEC.fieldOf("biome_source")
+                            .forGetter(ChunkGenerator::getBiomeSource),
+                    Codec.STRING.fieldOf("level")
+                            .forGetter(generator -> generator.level),
 
-
+                    Codec.LONG.fieldOf("noise_seed")
+                            .forGetter(generator -> generator.noiseSeed)
+            ).apply(instance, ParadiseChunkGenerator::new));
 
     @Override
     protected MapCodec<? extends ChunkGenerator> codec() {
@@ -200,13 +215,19 @@ public class ParadiseChunkGenerator extends ChunkGenerator {
                 double sCurve = 1.0 / (1.0 + Math.pow(Math.E, 0.2 * (dist - 75.0)));
 
                 double rawHeight = sCurve + noiseVal * hillAmplitude * sCurve;
-                int surfaceHeight = (int) rawHeight;
-                boolean needsSlab = (rawHeight - surfaceHeight) >= 0.5;
+
+                int surfaceHeight = Mth.floor(rawHeight);
+                double heightFraction = rawHeight - surfaceHeight;
+
+                int layerCount = Mth.clamp((int) Math.round(heightFraction * 8.0), 0, 8);
+
+                boolean hasGrassSurface = false;
 
                 for (int y = chunk.getMinBuildHeight(); y <= surfaceHeight; y++) {
                     BlockPos pos = new BlockPos(worldX, y, worldZ);
+
                     if (y < surfaceHeight) {
-                        if (y==0) {
+                        if (y == 0) {
                             chunk.setBlockState(pos, ModBlocks.DIGITAL_VOLUME_BARRIER.defaultBlockState(), false);
                         } else {
                             chunk.setBlockState(pos, ModBlocks.DIGITAL_VOLUME.defaultBlockState(), false);
@@ -214,16 +235,18 @@ public class ParadiseChunkGenerator extends ChunkGenerator {
                         continue;
                     }
 
-                    if (y==0) {
+                    if (y == 0) {
                         if (dist <= 80) {
-                            chunk.setBlockState(pos, grassBarrierStateForPos(pos, this.level), false);
+                            chunk.setBlockState(pos, ModBlocks.DIGITAL_GRASS_BLOCK.defaultBlockState(), false);
+                            hasGrassSurface = true;
                         } else if (dist > 80 && dist < 128) {
                             double distT = (dist - 80.0) / 48.0;
                             double noiseScale = 0.01 + distT * 0.08;
                             double edgeNoiseVal = (this.noise.getValue(worldX * noiseScale, worldZ * noiseScale, false) + 1.0) / 2.0;
 
                             if (edgeNoiseVal > distT) {
-                                chunk.setBlockState(pos, grassBarrierStateForPos(pos, this.level), false);
+                                chunk.setBlockState(pos, ModBlocks.DIGITAL_GRASS_BARRIER.defaultBlockState(), false);
+                                hasGrassSurface = true;
                             } else {
                                 chunk.setBlockState(pos, ModBlocks.DIGITAL_BARRIER.defaultBlockState(), false);
                             }
@@ -231,13 +254,19 @@ public class ParadiseChunkGenerator extends ChunkGenerator {
                             chunk.setBlockState(pos, ModBlocks.DIGITAL_BARRIER.defaultBlockState(), false);
                         }
                     } else {
-                        chunk.setBlockState(pos, grassStateForPos(pos, this.level), false);
+                        chunk.setBlockState(pos, ModBlocks.DIGITAL_GRASS_BLOCK.defaultBlockState(), false);
+                        hasGrassSurface = true;
                     }
                 }
 
-                if (needsSlab) {
-                    BlockPos slabPos = new BlockPos(worldX, surfaceHeight + 1, worldZ);
-                    chunk.setBlockState(slabPos, grassSlabBottomStateForPos(slabPos, this.level), false);
+                // Place grass layer
+                if (hasGrassSurface && layerCount > 0) {
+                    BlockPos layerPos = new BlockPos(worldX, surfaceHeight + 1, worldZ);
+
+                    if (layerPos.getY() < chunk.getMaxBuildHeight()) {
+                        BlockState layerState = ModBlocks.DIGITAL_GRASS_LAYER.defaultBlockState().setValue(BlockStateProperties.LAYERS, layerCount);
+                        chunk.setBlockState(layerPos, layerState, false);
+                    }
                 }
             }
         }
@@ -253,18 +282,5 @@ public class ParadiseChunkGenerator extends ChunkGenerator {
     @Override
     public int getMinY() {
         return 0;
-    }
-
-    private BlockState grassStateForPos(BlockPos pos, String level) {
-        int offset = DigitalGrassBlock.getOffsetForPos(pos, level);
-        return ModBlocks.DIGITAL_GRASS_BLOCK.defaultBlockState().setValue(DigitalGrassBlock.OFFSET, offset);
-    }
-    private BlockState grassSlabBottomStateForPos(BlockPos pos, String level) {
-        int offset = DigitalGrassBlock.getOffsetForPos(pos, level);
-        return ModBlocks.DIGITAL_GRASS_SLAB_BLOCK.defaultBlockState().setValue(DigitalGrassSlabBlock.OFFSET, offset);
-    }
-    private BlockState grassBarrierStateForPos(BlockPos pos, String level) {
-        int offset = DigitalGrassBlock.getOffsetForPos(pos, level);
-        return ModBlocks.DIGITAL_GRASS_BARRIER.defaultBlockState().setValue(DigitalGrassBarrierBlock.OFFSET,  offset);
     }
 }

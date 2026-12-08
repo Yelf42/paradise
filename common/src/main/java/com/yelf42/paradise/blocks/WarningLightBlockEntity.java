@@ -15,7 +15,7 @@ import static com.yelf42.paradise.blocks.WarningLight.POWERED;
 public class WarningLightBlockEntity extends BlockEntity {
 
     private boolean powered;
-    private Direction facing;
+    private final Direction facing;
 
     public WarningLightBlockEntity(BlockPos pos, BlockState blockState) {
         super(ModBlockEntities.WARNING_LIGHT, pos, blockState);

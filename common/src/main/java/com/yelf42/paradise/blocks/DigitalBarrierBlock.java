@@ -3,6 +3,7 @@ package com.yelf42.paradise.blocks;
 import com.mojang.serialization.MapCodec;
 import com.yelf42.paradise.Paradise;
 import com.yelf42.paradise.registry.ModParticles;
+import com.yelf42.paradise.util.ParadiseDimensionUtil;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.ResourceKey;
@@ -47,36 +48,15 @@ public class DigitalBarrierBlock extends Block {
     @Override
     public void fallOn(Level level, BlockState state, BlockPos pos, Entity entity, float fallDistance) {
         super.fallOn(level, state, pos, entity, fallDistance);
-        Vec3 position = entity.getPosition(0);
+        if (!ParadiseDimensionUtil.isParadiseDimension(level)) return;
 
-        if (level.dimensionTypeRegistration().is(
-                ResourceKey.create(Registries.DIMENSION_TYPE,
-                        Paradise.identifier("paradise_dimension")))) {
-            level.addParticle(
-                    ModParticles.DAY_RIPPLE,
-                    position.x + (level.random.nextDouble() - 0.5) * 0.5,
-                    pos.getY() + 1.01,
-                    position.z + (level.random.nextDouble() - 0.5) * 0.5,
-                    0, 0, 0
-            );
-        } else if (level.dimensionTypeRegistration().is(
-                ResourceKey.create(Registries.DIMENSION_TYPE,
-                        Paradise.identifier("paradise_dimension_night")))) {
-            level.addParticle(
-                    ModParticles.NIGHT_RIPPLE,
-                    position.x + (level.random.nextDouble() - 0.5) * 0.5,
-                    pos.getY() + 1.01,
-                    position.z + (level.random.nextDouble() - 0.5) * 0.5,
-                    0, 0, 0
-            );
-        } else {
-            level.addParticle(
-                    ModParticles.ERROR_RIPPLE,
-                    position.x + (level.random.nextDouble() - 0.5) * 0.5,
-                    pos.getY() + 1.01,
-                    position.z + (level.random.nextDouble() - 0.5) * 0.5,
-                    0, 0, 0
-            );
-        }
+        Vec3 position = entity.getPosition(0);
+        level.addParticle(
+                ModParticles.RIPPLE,
+                position.x + (level.random.nextDouble() - 0.5) * 0.5,
+                pos.getY() + 1.01,
+                position.z + (level.random.nextDouble() - 0.5) * 0.5,
+                0, 0, 0
+        );
     }
 }

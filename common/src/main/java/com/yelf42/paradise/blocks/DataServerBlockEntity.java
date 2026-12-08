@@ -3,7 +3,7 @@ package com.yelf42.paradise.blocks;
 import com.yelf42.paradise.Paradise;
 import com.yelf42.paradise.dimensions.DataServerLocations;
 import com.yelf42.paradise.dimensions.DimensionProvider;
-import com.yelf42.paradise.dimensions.DimensionRegistry;
+import com.yelf42.paradise.dimensions.settings.ParadiseDimensionPreset;
 import com.yelf42.paradise.registry.ModBlockEntities;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.HolderLookup;
@@ -48,8 +48,8 @@ public class DataServerBlockEntity extends BlockEntity {
         super.setLevel(level);
         if (!level.isClientSide) {
             //Paradise.LOGGER.info("DataServerBlockEntity setLevel at: " + this.worldPosition + " with: " + dimension);
-            DimensionRegistry.ParadiseType type = DimensionRegistry.ParadiseType.DAY;
-            if (level.getRandom().nextInt(100) < Paradise.CONFIG.nightChance) type = DimensionRegistry.ParadiseType.NIGHT;
+            ParadiseDimensionPreset type = ParadiseDimensionPreset.DAY;
+            if (level.getRandom().nextInt(100) < Paradise.CONFIG.nightChance) type = ParadiseDimensionPreset.NIGHT;
 
             if (this.dimension.getPath().isEmpty()) {
                 this.dimension = ((DimensionProvider) level.getServer()).paradise$createIfAbsent(type);

@@ -1,11 +1,9 @@
 package com.yelf42.paradise.mixin;
 
-import com.yelf42.paradise.Paradise;
 import com.yelf42.paradise.registry.ModBlocks;
 import com.yelf42.paradise.registry.ModParticles;
+import com.yelf42.paradise.util.ParadiseDimensionUtil;
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.registries.Registries;
-import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.state.BlockState;
@@ -24,8 +22,6 @@ public abstract class EntityMixin {
     @Shadow
     private Vec3 position;
     @Shadow
-    private BlockPos blockPosition;
-    @Shadow
     private Level level;
     @Shadow
     public float moveDist;
@@ -37,38 +33,20 @@ public abstract class EntityMixin {
 
     @Inject(method = "baseTick", at = @At("HEAD"))
     public void walkOnDigitalBarrier(CallbackInfo ci) {
-        if (position.y > 1.5 || position.y < 1.0) return;
+        if (!ParadiseDimensionUtil.isParadiseDimension(level)) return;
 
         long i = level.getGameTime() % 2;
         if (i == 0) return;
 
         if (moveDist == walkDistO) return;
         if (!onGround) return;
-        if (!getBlockStateOn().is(ModBlocks.DIGITAL_BARRIER)) return;
-
-        if (!level.getBiome(blockPosition).is(Paradise.identifier("digital"))) {
-            if (!level.getBiome(blockPosition).is(Paradise.identifier("error"))) return;
-
-            level.addParticle(
-                    ModParticles.ERROR_RIPPLE,
-                    position.x + (level.random.nextDouble() - 0.5) * 0.5,
-                    1.01,
-                    position.z + (level.random.nextDouble() - 0.5) * 0.5,
-                    0, 0, 0
-            );
-
-            return;
-        }
-
-        boolean day = (level.dimensionTypeRegistration().is(
-                ResourceKey.create(Registries.DIMENSION_TYPE,
-                        Paradise.identifier("paradise_dimension"))));
+        if (!getBlockStateOn().is(ModBlocks.DIGITAL_BARRIER) && !getBlockStateOn().is(ModBlocks.DIGITAL_SKY)) return;
 
         level.addParticle(
-                day ? ModParticles.DAY_RIPPLE : ModParticles.NIGHT_RIPPLE,
-                position.x + (level.random.nextDouble() - 0.5) * 0.5,
-                1.01,
-                position.z + (level.random.nextDouble() - 0.5) * 0.5,
+                ModParticles.RIPPLE,
+                position.x() + (level.random.nextDouble() - 0.5) * 0.5,
+                position.y() + 0.01,
+                position.z() + (level.random.nextDouble() - 0.5) * 0.5,
                 0, 0, 0
         );
     }

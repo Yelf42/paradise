@@ -1,53 +1,19 @@
 package com.yelf42.paradise.registry;
 
 import com.yelf42.paradise.Paradise;
+import com.yelf42.paradise.dimensions.settings.ParadiseDimensionSettings;
+import com.yelf42.paradise.dimensions.settings.VisualSettings;
 import io.netty.buffer.ByteBuf;
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.Holder;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.resources.ResourceLocation;
-import net.minecraft.util.ExtraCodecs;
-import net.minecraft.world.level.dimension.DimensionType;
-import net.minecraft.world.phys.Vec3;
-import org.joml.Vector3f;
 
 import java.util.*;
 
 public class ModPackets {
-
-    public static final ResourceLocation CREATE_DIMENSION_PACKET = Paradise.identifier("create_dimension");
-    public static final ResourceLocation REMOVE_DIMENSION_PACKET = Paradise.identifier("remove_dimension");
-
-    public record CreateDimensionPayload(ResourceLocation id, Holder<DimensionType> dimensionType) implements CustomPacketPayload {
-        public static final CustomPacketPayload.Type<CreateDimensionPayload> ID = new CustomPacketPayload.Type<>(CREATE_DIMENSION_PACKET);
-        public static final StreamCodec<RegistryFriendlyByteBuf, CreateDimensionPayload> CODEC = StreamCodec.composite(
-                ResourceLocation.STREAM_CODEC, CreateDimensionPayload::id,
-                DimensionType.STREAM_CODEC, CreateDimensionPayload::dimensionType,
-                CreateDimensionPayload::new
-        );
-
-        @Override
-        public Type<? extends CustomPacketPayload> type() {
-            return ID;
-        }
-    }
-
-    public record RemoveDimensionPayload(ResourceLocation id) implements CustomPacketPayload {
-        public static final CustomPacketPayload.Type<RemoveDimensionPayload> ID = new CustomPacketPayload.Type<>(REMOVE_DIMENSION_PACKET);
-        public static final StreamCodec<RegistryFriendlyByteBuf, RemoveDimensionPayload> CODEC = StreamCodec.composite(
-                ResourceLocation.STREAM_CODEC, RemoveDimensionPayload::id,
-                RemoveDimensionPayload::new
-        );
-
-        @Override
-        public Type<? extends CustomPacketPayload> type() {
-            return ID;
-        }
-    }
-
 
     // Server -> Client: whitelist data response
     public static final ResourceLocation OPEN_WHITELIST_PACKET = Paradise.identifier("open_whitelist");
@@ -83,7 +49,7 @@ public class ModPackets {
     public record MutateWhitelistPayload(ResourceLocation dimensionId, String playerName, MutateWhitelistPayload.Action action) implements CustomPacketPayload {
         public enum Action { ADD, REMOVE, FLIP }
 
-        public static final StreamCodec<ByteBuf, Action> ACTION_CODEC = StreamCodec.<ByteBuf, Action>of(
+        public static final StreamCodec<ByteBuf, Action> ACTION_CODEC = StreamCodec.of(
                 (buf, action) -> buf.writeInt(action.ordinal()),
                 buf -> Action.values()[buf.readInt()]
         );
@@ -112,6 +78,198 @@ public class ModPackets {
 
         @Override
         public Type<? extends CustomPacketPayload> type() { return ID; }
+    }
+
+    // Server -> Client: complete Paradise dimension settings
+    public static final ResourceLocation SYNC_PARADISE_DIMENSIONS_PACKET = Paradise.identifier("sync_paradise_dimensions");
+    public record SyncParadiseDimensionsPayload(Map<ResourceLocation, ParadiseDimensionSettings> dimensions) implements CustomPacketPayload {
+
+        public static final CustomPacketPayload.Type<SyncParadiseDimensionsPayload> ID = new CustomPacketPayload.Type<>(SYNC_PARADISE_DIMENSIONS_PACKET);
+
+        public static final StreamCodec<RegistryFriendlyByteBuf, SyncParadiseDimensionsPayload> CODEC =
+                StreamCodec.composite(
+                        ByteBufCodecs.map(
+                                LinkedHashMap::new,
+                                ResourceLocation.STREAM_CODEC,
+                                ParadiseDimensionSettings.STREAM_CODEC.cast()
+                        ),
+                        SyncParadiseDimensionsPayload::dimensions,
+                        SyncParadiseDimensionsPayload::new
+                );
+
+        @Override
+        public Type<? extends CustomPacketPayload> type() {
+            return ID;
+        }
+    }
+
+    // Server -> Client: add or update one Paradise dimension
+    public static final ResourceLocation UPDATE_PARADISE_DIMENSION_PACKET = Paradise.identifier("update_paradise_dimension");
+    public record UpdateParadiseDimensionPayload(ResourceLocation dimensionId, ParadiseDimensionSettings settings) implements CustomPacketPayload {
+
+        public static final CustomPacketPayload.Type<UpdateParadiseDimensionPayload> ID = new CustomPacketPayload.Type<>(UPDATE_PARADISE_DIMENSION_PACKET);
+
+        public static final StreamCodec<RegistryFriendlyByteBuf, UpdateParadiseDimensionPayload> CODEC =
+                StreamCodec.composite(
+                        ResourceLocation.STREAM_CODEC,
+                        UpdateParadiseDimensionPayload::dimensionId,
+
+                        ParadiseDimensionSettings.STREAM_CODEC.cast(),
+                        UpdateParadiseDimensionPayload::settings,
+
+                        UpdateParadiseDimensionPayload::new
+                );
+
+        @Override
+        public Type<? extends CustomPacketPayload> type() {
+            return ID;
+        }
+    }
+
+    // Server -> Client: remove a Paradise dimension from the client cache
+    public static final ResourceLocation REMOVE_PARADISE_DIMENSION_PACKET = Paradise.identifier("remove_paradise_dimension");
+    public record RemoveParadiseDimensionPayload(ResourceLocation dimensionId) implements CustomPacketPayload {
+
+        public static final CustomPacketPayload.Type<RemoveParadiseDimensionPayload> ID = new CustomPacketPayload.Type<>(REMOVE_PARADISE_DIMENSION_PACKET);
+
+        public static final StreamCodec<RegistryFriendlyByteBuf, RemoveParadiseDimensionPayload> CODEC =
+                StreamCodec.composite(
+                        ResourceLocation.STREAM_CODEC,
+                        RemoveParadiseDimensionPayload::dimensionId,
+                        RemoveParadiseDimensionPayload::new
+                );
+
+        @Override
+        public Type<? extends CustomPacketPayload> type() {
+            return ID;
+        }
+    }
+
+    // Client -> Server: request a cosmetic settings change
+    public static final ResourceLocation SET_DIMENSION_VISUAL_SETTINGS_PACKET = Paradise.identifier("set_dimension_visual_settings");
+    public record SetDimensionVisualSettingsPayload(ResourceLocation dimensionId, VisualSettings settings) implements CustomPacketPayload {
+
+        public static final CustomPacketPayload.Type<SetDimensionVisualSettingsPayload> ID = new CustomPacketPayload.Type<>(SET_DIMENSION_VISUAL_SETTINGS_PACKET);
+
+        public static final StreamCodec<RegistryFriendlyByteBuf, SetDimensionVisualSettingsPayload> CODEC =
+                StreamCodec.composite(
+                        ResourceLocation.STREAM_CODEC,
+                        SetDimensionVisualSettingsPayload::dimensionId,
+
+                        VisualSettings.STREAM_CODEC.cast(),
+                        SetDimensionVisualSettingsPayload::settings,
+
+                        SetDimensionVisualSettingsPayload::new
+                );
+
+        @Override
+        public Type<? extends CustomPacketPayload> type() {
+            return ID;
+        }
+    }
+
+
+    // Visual settings packets:
+
+    // Server -> Client: open tint settings
+    public static final ResourceLocation OPEN_TINT_SETTINGS_PACKET = Paradise.identifier("open_tint_settings");
+    public record OpenTintSettingsPayload(ResourceLocation dimensionId, VisualSettings settings, VisualSettings defaultSettings
+    ) implements CustomPacketPayload {
+
+        public static final CustomPacketPayload.Type<OpenTintSettingsPayload> ID = new CustomPacketPayload.Type<>(OPEN_TINT_SETTINGS_PACKET);
+        public static final StreamCodec<RegistryFriendlyByteBuf, OpenTintSettingsPayload> CODEC =
+                StreamCodec.composite(
+                        ResourceLocation.STREAM_CODEC,
+                        OpenTintSettingsPayload::dimensionId,
+
+                        VisualSettings.STREAM_CODEC,
+                        OpenTintSettingsPayload::settings,
+
+                        VisualSettings.STREAM_CODEC,
+                        OpenTintSettingsPayload::defaultSettings,
+
+                        OpenTintSettingsPayload::new
+                );
+
+        @Override
+        public Type<? extends CustomPacketPayload> type() {
+            return ID;
+        }
+    }
+
+    // Server -> Client: open fog settings
+    public static final ResourceLocation OPEN_FOG_SETTINGS_PACKET = Paradise.identifier("open_fog_settings");
+    public record OpenFogSettingsPayload(ResourceLocation dimensionId, VisualSettings settings, VisualSettings defaultSettings
+    ) implements CustomPacketPayload {
+        public static final CustomPacketPayload.Type<OpenFogSettingsPayload> ID = new CustomPacketPayload.Type<>(OPEN_FOG_SETTINGS_PACKET);
+        public static final StreamCodec<RegistryFriendlyByteBuf, OpenFogSettingsPayload> CODEC =
+                StreamCodec.composite(
+                        ResourceLocation.STREAM_CODEC,
+                        OpenFogSettingsPayload::dimensionId,
+
+                        VisualSettings.STREAM_CODEC,
+                        OpenFogSettingsPayload::settings,
+
+                        VisualSettings.STREAM_CODEC,
+                        OpenFogSettingsPayload::defaultSettings,
+
+                        OpenFogSettingsPayload::new
+                );
+
+        @Override
+        public Type<? extends CustomPacketPayload> type() {
+            return ID;
+        }
+    }
+
+    // Server -> Client: open sky settings
+    public static final ResourceLocation OPEN_SKY_SETTINGS_PACKET = Paradise.identifier("open_sky_settings");
+    public record OpenSkySettingsPayload(ResourceLocation dimensionId, VisualSettings settings, VisualSettings defaultSettings
+    ) implements CustomPacketPayload {
+        public static final CustomPacketPayload.Type<OpenSkySettingsPayload> ID = new CustomPacketPayload.Type<>(OPEN_SKY_SETTINGS_PACKET);
+        public static final StreamCodec<RegistryFriendlyByteBuf, OpenSkySettingsPayload> CODEC =
+                StreamCodec.composite(
+                        ResourceLocation.STREAM_CODEC,
+                        OpenSkySettingsPayload::dimensionId,
+
+                        VisualSettings.STREAM_CODEC,
+                        OpenSkySettingsPayload::settings,
+
+                        VisualSettings.STREAM_CODEC,
+                        OpenSkySettingsPayload::defaultSettings,
+
+                        OpenSkySettingsPayload::new
+                );
+
+        @Override
+        public Type<? extends CustomPacketPayload> type() {
+            return ID;
+        }
+    }
+
+    // Server -> Client: open sky settings
+    public static final ResourceLocation OPEN_WEATHER_SETTINGS_PACKET = Paradise.identifier("open_weather_settings");
+    public record OpenWeatherSettingsPayload(ResourceLocation dimensionId, VisualSettings settings, VisualSettings defaultSettings
+    ) implements CustomPacketPayload {
+        public static final CustomPacketPayload.Type<OpenWeatherSettingsPayload> ID = new CustomPacketPayload.Type<>(OPEN_WEATHER_SETTINGS_PACKET);
+        public static final StreamCodec<RegistryFriendlyByteBuf, OpenWeatherSettingsPayload> CODEC =
+                StreamCodec.composite(
+                        ResourceLocation.STREAM_CODEC,
+                        OpenWeatherSettingsPayload::dimensionId,
+
+                        VisualSettings.STREAM_CODEC,
+                        OpenWeatherSettingsPayload::settings,
+
+                        VisualSettings.STREAM_CODEC,
+                        OpenWeatherSettingsPayload::defaultSettings,
+
+                        OpenWeatherSettingsPayload::new
+                );
+
+        @Override
+        public Type<? extends CustomPacketPayload> type() {
+            return ID;
+        }
     }
 
 }

@@ -47,6 +47,9 @@ dependencies {
     additionalRuntimeClasspath 'folk.sisby:kaleido-config:0.3.3+1.3.2'
 
     jarJar(api("dev.ryanhcode.sable-companion:sable-companion-common-${sable_companion_version}"))
+
+    compileOnly("dev.galacticraft:dynamicdimensions-common:$dyndims")
+    runtimeOnly("dev.galacticraft:dynamicdimensions-neoforge:$dyndims")
 }
 
 sourceSets.main.resources { srcDir 'src/generated/resources' }

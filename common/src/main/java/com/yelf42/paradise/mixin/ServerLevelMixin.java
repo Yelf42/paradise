@@ -1,10 +1,11 @@
 package com.yelf42.paradise.mixin;
 
-import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
 import com.yelf42.paradise.Paradise;
+import com.yelf42.paradise.dimensions.DimensionRegistry;
 import com.yelf42.paradise.dimensions.IntrudersSavedData;
 import com.yelf42.paradise.dimensions.TransitLogSavedData;
 import com.yelf42.paradise.dimensions.WhitelistsSavedData;
+import com.yelf42.paradise.dimensions.settings.VisualSettings;
 import com.yelf42.paradise.entities.CrashBolt;
 import com.yelf42.paradise.entities.DigitalFish;
 import com.yelf42.paradise.entities.DigitalWatcher;
@@ -12,6 +13,7 @@ import com.yelf42.paradise.registry.ModBlocks;
 import com.yelf42.paradise.registry.ModEffects;
 import com.yelf42.paradise.registry.ModEntities;
 import com.yelf42.paradise.registry.ModItems;
+import com.yelf42.paradise.util.ParadiseDimensionUtil;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
@@ -27,7 +29,6 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.chunk.LevelChunk;
-import net.minecraft.world.level.entity.PersistentEntitySectionManager;
 import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
@@ -52,7 +53,7 @@ public abstract class ServerLevelMixin {
     @Inject(method = "addDuringTeleport", at = @At("HEAD"))
     public void verifyIntruderOnTeleport(Entity entity, CallbackInfo ci) {
         ServerLevel self = (ServerLevel) (Object) this;
-        if (!self.dimensionTypeRegistration().is(Paradise.PARADISE_DIMENSIONS)) return;
+        if (!ParadiseDimensionUtil.isParadiseDimension(self)) return;
 
         if (entity instanceof ServerPlayer serverplayer && !(serverplayer.isCreative() || serverplayer.isSpectator())) {
             IntrudersSavedData intrudersSavedData = IntrudersSavedData.getOrCreate(self);
@@ -70,7 +71,7 @@ public abstract class ServerLevelMixin {
     @Inject(method = "removePlayerImmediately", at = @At("HEAD"))
     private void removeIntruderOnLeavingDimension(ServerPlayer player, Entity.RemovalReason reason, CallbackInfo ci) {
         ServerLevel self = (ServerLevel) (Object) this;
-        if (!self.dimensionTypeRegistration().is(Paradise.PARADISE_DIMENSIONS)) return;
+        if (!ParadiseDimensionUtil.isParadiseDimension(self)) return;
 
         UUID playerUUID = player.getUUID();
         IntrudersSavedData intrudersSavedData = IntrudersSavedData.getOrCreate(player.serverLevel());
@@ -92,7 +93,7 @@ public abstract class ServerLevelMixin {
     @Inject(method = "addNewPlayer", at = @At("HEAD"))
     public void verifyIntruderOnLogin(ServerPlayer player, CallbackInfo ci) {
         ServerLevel self = (ServerLevel) (Object) this;
-        if (!self.dimensionTypeRegistration().is(Paradise.PARADISE_DIMENSIONS)) return;
+        if (!ParadiseDimensionUtil.isParadiseDimension(self)) return;
 
         ResourceLocation dimId = self.dimension().location();
         IntrudersSavedData intruders = IntrudersSavedData.getOrCreate(self);
@@ -132,8 +133,8 @@ public abstract class ServerLevelMixin {
         if (paradise$watcherChecked) return;
 
         ServerLevel level = (ServerLevel) (Object) this;
-        ResourceLocation dimId = level.dimension().location();
-        if (!dimId.getNamespace().equals(Paradise.MOD_ID) || dimId.getPath().equals("nullspace")) return;
+        if (!ParadiseDimensionUtil.isParadiseDimension(level)) return;
+        if (level.dimensionTypeRegistration().is(DimensionRegistry.NULLSPACE)) return;
 
         if (paradise$watcherCheckDelay == -1) {
             level.setChunkForced(0, 0, true);
@@ -171,11 +172,13 @@ public abstract class ServerLevelMixin {
         if (!this.paradise$tickDigitalFish) return;
 
         ServerLevel level = (ServerLevel) (Object) this;
-        ResourceLocation dimId = level.dimension().location();
-        if (!dimId.getNamespace().equals(Paradise.MOD_ID) || dimId.getPath().equals("nullspace")) {
+        if (!ParadiseDimensionUtil.isParadiseDimension(level)) {
             this.paradise$tickDigitalFish = false;
             return;
         }
+
+        VisualSettings settings = ParadiseDimensionUtil.getSettings(level).visualSettings();
+        if (!settings.spawnFish()) return;
 
         if (this.paradise$fishToSpawn > 0 && level.random.nextInt(300) == 0) {
             double a = level.getRandom().nextFloat() * Math.PI * 2.0;
@@ -207,8 +210,7 @@ public abstract class ServerLevelMixin {
         if (!this.paradise$tickCrashBolts) return;
 
         ServerLevel level = (ServerLevel) (Object) this;
-        ResourceLocation dimId = level.dimension().location();
-        if (!dimId.getNamespace().equals(Paradise.MOD_ID) || !dimId.getPath().equals("nullspace")) {
+        if (!level.dimensionTypeRegistration().is(DimensionRegistry.NULLSPACE)) {
             this.paradise$tickCrashBolts = false;
             return;
         }

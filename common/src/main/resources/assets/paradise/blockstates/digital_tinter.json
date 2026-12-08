@@ -1,0 +1,19 @@
+{
+  "variants": {
+    "facing=east": {
+      "model": "paradise:block/digital_tinter"
+    },
+    "facing=north": {
+      "model": "paradise:block/digital_tinter",
+      "y": 270
+    },
+    "facing=south": {
+      "model": "paradise:block/digital_tinter",
+      "y": 90
+    },
+    "facing=west": {
+      "model": "paradise:block/digital_tinter",
+      "y": 180
+    }
+  }
+}

@@ -1,6 +1,7 @@
 package com.yelf42.paradise.blocks;
 
 import com.yelf42.paradise.Paradise;
+import com.yelf42.paradise.util.ParadiseDimensionUtil;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.item.context.BlockPlaceContext;
 import net.minecraft.world.level.BlockGetter;
@@ -69,7 +70,7 @@ public class DigitalSculpture extends Block {
     public @Nullable BlockState getStateForPlacement(BlockPlaceContext context) {
         BlockState defaultState = super.getStateForPlacement(context);
         Level level = context.getLevel();
-        boolean digital = level.dimensionTypeRegistration().is(Paradise.PARADISE_DIMENSIONS);
+        boolean digital = ParadiseDimensionUtil.isParadiseDimension(level);
         if (!digital || defaultState == null) return null;
 
         float rot = context.getRotation();

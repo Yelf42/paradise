@@ -1,0 +1,21 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "#": {
+      "item": "paradise:digital_volume"
+    },
+    "A": {
+      "item": "paradise:digital_arrow"
+    }
+  },
+  "pattern": [
+    " # ",
+    "#A#",
+    " # "
+  ],
+  "result": {
+    "count": 1,
+    "id": "paradise:digital_pinger"
+  }
+}

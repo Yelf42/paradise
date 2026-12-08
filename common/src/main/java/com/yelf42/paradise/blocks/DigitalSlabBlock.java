@@ -1,6 +1,6 @@
 package com.yelf42.paradise.blocks;
 
-import com.yelf42.paradise.Paradise;
+import com.yelf42.paradise.util.ParadiseDimensionUtil;
 import net.minecraft.world.item.context.BlockPlaceContext;
 import net.minecraft.world.level.block.SlabBlock;
 import net.minecraft.world.level.block.state.BlockState;
@@ -13,7 +13,7 @@ public class DigitalSlabBlock extends SlabBlock {
 
     @Override
     public @Nullable BlockState getStateForPlacement(BlockPlaceContext context) {
-        boolean digital = context.getLevel().dimensionTypeRegistration().is(Paradise.PARADISE_DIMENSIONS);
+        boolean digital = ParadiseDimensionUtil.isParadiseDimension(context.getLevel());
         if (!digital) return null;
         return super.getStateForPlacement(context);
     }

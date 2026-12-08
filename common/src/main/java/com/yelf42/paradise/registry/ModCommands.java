@@ -8,6 +8,7 @@ import com.mojang.brigadier.exceptions.SimpleCommandExceptionType;
 import com.mojang.brigadier.suggestion.SuggestionProvider;
 import com.yelf42.paradise.blocks.DataServerBlockEntity;
 import com.yelf42.paradise.dimensions.*;
+import com.yelf42.paradise.dimensions.settings.ParadiseDimensionPreset;
 import net.minecraft.ChatFormatting;
 import net.minecraft.commands.CommandBuildContext;
 import net.minecraft.commands.CommandSourceStack;
@@ -331,7 +332,7 @@ public class ModCommands {
 
                             String typeArgument = StringArgumentType.getString(context, "type");
                             try {
-                                DimensionRegistry.ParadiseType type = DimensionRegistry.ParadiseType.valueOf(typeArgument);
+                                ParadiseDimensionPreset type = ParadiseDimensionPreset.valueOf(typeArgument);
                                 ResourceLocation id = ((DimensionProvider) source.getServer()).paradise$createIfAbsent(type);
 
                                 source.sendSystemMessage(Component.literal("Created new PARADISE_" + typeArgument + " dimension: ").append(Component.literal(id.toString()).withStyle(ChatFormatting.AQUA)));

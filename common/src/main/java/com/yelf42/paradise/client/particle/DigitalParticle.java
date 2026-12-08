@@ -65,6 +65,28 @@ public class DigitalParticle extends TextureSheetParticle {
         }
     }
 
+    public static class LastingBitFactory implements ParticleProvider<SimpleParticleType> {
+        private final SpriteSet sprite;
+        private static final Vector3f COLOR = new Vector3f(155/ 255.0f, 233/ 255.0f, 1.0f);
+
+        public LastingBitFactory(SpriteSet sprites) {
+            this.sprite = sprites;
+        }
+
+        public Particle createParticle(SimpleParticleType type, ClientLevel level, double x, double y, double z, double xSpeed, double ySpeed, double zSpeed) {
+            DigitalParticle digitalParticle = new DigitalParticle(level, x, y, z, COLOR.x, COLOR.y, COLOR.z, this.sprite);
+
+            digitalParticle.yd *= 0.2F;
+            if (xSpeed == (double)0.0F && zSpeed == (double)0.0F) {
+                digitalParticle.xd *= 0.1F;
+                digitalParticle.zd *= 0.1F;
+            }
+
+            digitalParticle.setLifetime(60);
+            return digitalParticle;
+        }
+    }
+
     public static class AscendingBitFactory implements ParticleProvider<SimpleParticleType> {
         private final SpriteSet sprite;
         private static final Vector3f COLOR = new Vector3f(155/ 255.0f, 233/ 255.0f, 1.0f);

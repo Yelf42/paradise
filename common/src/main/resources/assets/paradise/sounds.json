@@ -5,6 +5,12 @@
     ],
     "subtitle": "subtitles.item.server_locator_ping"
   },
+  "item.digital_pinger": {
+    "sounds": [
+      "paradise:item/ping"
+    ],
+    "subtitle": "subtitles.item.digital_pinger"
+  },
   "block.data_core_hum": {
     "sounds": [
       "paradise:block/computer_hum"

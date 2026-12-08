@@ -1,233 +1,54 @@
 package com.yelf42.paradise.dimensions;
 
-/*
- * Copyright (c) 2021-2025 Team Galacticraft
- *
- * Permission is hereby granted, free of charge, to any person obtaining a copy
- * of this software and associated documentation files (the "Software"), to deal
- * in the Software without restriction, including without limitation the rights
- * to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
- * copies of the Software, and to permit persons to whom the Software is
- * furnished to do so, subject to the following conditions:
- *
- * The above copyright notice and this permission notice shall be included in all
- * copies or substantial portions of the Software.
- *
- * THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
- * IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
- * FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
- * AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
- * LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
- * OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
- * SOFTWARE.
- */
-
-import com.google.common.collect.ImmutableList;
 import com.yelf42.paradise.Paradise;
-import com.yelf42.paradise.mixin.*;
-import com.yelf42.paradise.registry.ModPackets;
-import it.unimi.dsi.fastutil.longs.LongIterator;
+import com.yelf42.paradise.dimensions.settings.ParadiseDimensionData;
+import com.yelf42.paradise.dimensions.settings.ParadiseDimensionPreset;
+import com.yelf42.paradise.dimensions.settings.ParadiseDimensionSettings;
+import com.yelf42.paradise.registry.ModChunkGenerators;
+
+import dev.galacticraft.dynamicdimensions.api.DynamicDimensionRegistry;
+import dev.galacticraft.dynamicdimensions.api.PlayerRemover;
+import dev.galacticraft.dynamicdimensions.api.event.DynamicDimensionLoadCallback;
+
 import net.minecraft.core.Holder;
 import net.minecraft.core.registries.Registries;
-import net.minecraft.network.protocol.common.ClientboundCustomPayloadPacket;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
-import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.world.level.ChunkPos;
-import net.minecraft.world.level.ForcedChunksSavedData;
 import net.minecraft.world.level.Level;
-import net.minecraft.world.level.biome.BiomeManager;
+import net.minecraft.world.level.border.BorderChangeListener;
 import net.minecraft.world.level.border.WorldBorder;
 import net.minecraft.world.level.chunk.ChunkGenerator;
 import net.minecraft.world.level.dimension.DimensionType;
-import net.minecraft.world.level.dimension.LevelStem;
-import net.minecraft.world.level.storage.DerivedLevelData;
 import net.minecraft.world.level.storage.ServerLevelData;
-import net.minecraft.world.level.storage.WorldData;
+
 import org.jetbrains.annotations.Contract;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
-import java.util.ArrayList;
-import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 
 public class DimensionRegistry {
-    private final @NotNull List<ResourceKey<Level>> dynamicDimensions;
-    private final MinecraftServer server;
-    private final Holder<DimensionType> typeHolderDay;
-    private final Holder<DimensionType> typeHolderNight;
-    private final Holder<DimensionType> typeHolderError;
 
-    public static final List<DimensionAddedCallback> DIMENSION_ADDED_EVENT = new ArrayList<>();
-    public static final List<DimensionRemovedCallback> DIMENSION_REMOVED_EVENT = new ArrayList<>();
+    public static final ResourceLocation NULLSPACE = Paradise.identifier("nullspace");
+
+    private final MinecraftServer server;
+    private final Holder<DimensionType> dimensionTypeHolderTemplate;
 
     private ParadiseDimensionSavedData savedData;
 
     public DimensionRegistry(MinecraftServer server) {
         this.server = server;
-        this.dynamicDimensions = ((PrimaryLevelDataAccessor) server.getWorldData()).getDynamicDimensions();
 
-        this.typeHolderDay = server.registryAccess().registryOrThrow(Registries.DIMENSION_TYPE).getHolderOrThrow(
-                ResourceKey.create(Registries.DIMENSION_TYPE,
-                        Paradise.identifier("paradise_dimension"))
+        var dimensionTypes = server.registryAccess().registryOrThrow(Registries.DIMENSION_TYPE);
+        this.dimensionTypeHolderTemplate = dimensionTypes.getHolderOrThrow(
+                ResourceKey.create(
+                        Registries.DIMENSION_TYPE,
+                        Paradise.identifier("paradise_dimension")
+                )
         );
-
-        this.typeHolderNight = server.registryAccess().registryOrThrow(Registries.DIMENSION_TYPE).getHolderOrThrow(
-                ResourceKey.create(Registries.DIMENSION_TYPE,
-                        Paradise.identifier("paradise_dimension_night"))
-        );
-
-        this.typeHolderError = server.registryAccess().registryOrThrow(Registries.DIMENSION_TYPE).getHolderOrThrow(
-                ResourceKey.create(Registries.DIMENSION_TYPE,
-                        Paradise.identifier("paradise_dimension_error"))
-        );
-
-    }
-
-    public void loadDynamicDimensions() {
-        this.savedData = ParadiseDimensionSavedData.getOrCreate(server.overworld());
-
-        for (Map.Entry<ResourceLocation, ParadiseType> pair : this.savedData.getDimensions().entrySet()) {
-            Paradise.LOGGER.debug("Loading dynamic dimension {}", pair.getKey());
-            ServerLevel level = this.createDynamicLevel(ResourceKey.create(Registries.DIMENSION, pair.getKey()), pair.getValue());
-            applyWorldBorder(level);
-        }
-
-        // Static dimensions:
-        ServerLevel level = this.createDynamicLevel(ResourceKey.create(Registries.DIMENSION, Paradise.identifier("nullspace")), ParadiseType.ERROR);
-        applyWorldBorder(level);
-
-        Paradise.LOGGER.info("Loaded {} dynamic dimensions", this.dynamicDimensions.size());
-    }
-
-    public void createIfAbsent(ResourceLocation id, ParadiseType type) {
-        if (!this.savedData.containsDimension(id)) {
-            ServerLevel level = this.createDynamicLevel(id, false, type);
-            applyWorldBorder(level);
-            this.savedData.addDimension(id, type);
-            Paradise.LOGGER.debug("Created new dimension {}", id);
-        }
-    }
-
-    public boolean dynamicDimensionExists(@NotNull ResourceKey<Level> key) {
-        return this.dynamicDimensions.contains(key) || ((DimensionProvider) this.server).paradise$isIdPendingCreation(key);
-    }
-
-    public boolean anyDimensionExists(@NotNull ResourceLocation id) {
-        return this.server.levelKeys().contains(ResourceKey.create(Registries.DIMENSION, id));
-    }
-
-
-    public boolean canDeleteDimension(@NotNull ResourceKey<Level> key) {
-        return this.dynamicDimensionExists(key);
-    }
-
-
-    public boolean canCreateDimension(@NotNull ResourceLocation id) {
-        return !this.anyDimensionExists(id) && !this.dynamicDimensionExists(ResourceKey.create(Registries.DIMENSION, id));
-    }
-
-
-    public boolean deleteDynamicDimension(@NotNull ResourceLocation id, @Nullable PlayerRemover remover) {
-        if (remover == null) remover = PlayerRemover.DEFAULT;
-        ResourceKey<Level> key = ResourceKey.create(Registries.DIMENSION, id);
-        if (!this.canDeleteDimension(key)) return false;
-
-        ((DimensionProvider) this.server).paradise$removeLevel(key, remover, true);
-        this.savedData.deleteDimension(id);
-
-        return true;
-    }
-
-    public @Nullable ServerLevel createDynamicLevel(@NotNull ResourceLocation id, boolean deleteData,  ParadiseType type) {
-        ResourceKey<Level> key = ResourceKey.create(Registries.DIMENSION, id);
-        if (!this.canCreateDimension(id)) return null;
-        Paradise.LOGGER.debug("Attempting to create Paradise dimension '{}'", id);
-
-        if (deleteData) ((DimensionProvider) this.server).paradise$deleteLevelData(key);
-        return this.createDynamicLevel(key, type);
-    }
-
-    private @NotNull ServerLevel createDynamicLevel(ResourceKey<Level> key, ParadiseType type) {
-        LevelStem stem = new LevelStem(getTypeHolder(type),  getChunkGenerator(type, key));
-        return this.createDynamicLevel(key, this.server.getWorldData(), stem, this.server.overworld());
-    }
-
-    private @NotNull ServerLevel createDynamicLevel(ResourceKey<Level> key, WorldData worldData, LevelStem stem, ServerLevel overworld) {
-        // -- start createLevels --
-        final DerivedLevelData data = new DerivedLevelData(worldData, worldData.overworldData());
-        final ServerLevel level = new ServerLevel(
-                this.server,
-                ((MinecraftServerAccessor) this.server).getExecutor(),
-                ((MinecraftServerAccessor) this.server).getStorageSource(),
-                data,
-                key,
-                stem,
-                ((MinecraftServerAccessor) this.server).getProgressListenerFactory().create(10),
-                worldData.isDebugWorld(),
-                BiomeManager.obfuscateSeed(worldData.worldGenOptions().seed()),
-                ImmutableList.of(),
-                false,
-                null
-        );
-        // -- end createLevels --
-
-        // see PlayerList
-        level.getChunkSource().setSimulationDistance(((DistanceManagerAccessor) ((ServerChunkCacheAccessor) overworld.getChunkSource()).getDistanceManager()).getSimulationDistance());
-        level.getChunkSource().setViewDistance(((ChunkMapAccessor) overworld.getChunkSource().chunkMap).getViewDistance());
-
-        // -- start prepareLevels --
-        ForcedChunksSavedData forcedChunksSavedData = level.getDataStorage().get(ForcedChunksSavedData.factory(), "chunks");
-        if (forcedChunksSavedData != null) {
-            LongIterator longIterator = forcedChunksSavedData.getChunks().iterator();
-
-            while (longIterator.hasNext()) {
-                long l = longIterator.nextLong();
-                ChunkPos chunkPos = new ChunkPos(l);
-                level.getChunkSource().updateChunkForced(chunkPos, true);
-            }
-        }
-
-        level.setSpawnSettings(false, false);
-
-        // -- end prepareLevels --
-
-        ((DimensionProvider) this.server).paradise$registerLevel(level);
-
-        ModPackets.CreateDimensionPayload payload = new ModPackets.CreateDimensionPayload(key.location(), stem.type());
-        ClientboundCustomPayloadPacket packet = new ClientboundCustomPayloadPacket(payload);
-
-        for (ServerPlayer player : this.server.getPlayerList().getPlayers()) {
-            player.connection.send(packet);
-        }
-
-        return level;
-    }
-
-    public void remove(ResourceKey<Level> key) {
-        this.dynamicDimensions.remove(key);
-    }
-
-    public void add(ResourceKey<Level> key) {
-        this.dynamicDimensions.add(key);
-    }
-
-    private void applyWorldBorder(ServerLevel level) {
-        if (level == null) return;
-
-        WorldBorder border = level.getWorldBorder();
-        border.setCenter(0, 0);
-        border.setSize(Paradise.CONFIG.borderSize);
-        border.setAbsoluteMaxSize(Paradise.CONFIG.borderSize);
-        border.setWarningBlocks(0);
-        border.setWarningTime(0);
-        border.setDamageSafeZone(0);
-        border.setDamagePerBlock(0);
-
-        ((ServerLevelData) level.getLevelData()).setWorldBorder(border.createSettings());
     }
 
     @Contract(value = "_ -> param1", pure = true)
@@ -235,24 +56,312 @@ public class DimensionRegistry {
         return ((DimensionProvider) server).paradise$registry();
     }
 
-    public enum ParadiseType {
-        DAY,
-        NIGHT,
-        ERROR
+    public void loadDynamicDimensions(DynamicDimensionLoadCallback.DynamicDimensionLoader loader) {
+        ParadiseDimensionSavedData savedData = getSavedData();
+
+        // Built-in dimension/s first
+        savedData.addDimension(NULLSPACE, ParadiseDimensionPreset.ERROR.createData());
+
+        int loaded = 0;
+
+        for (Map.Entry<ResourceLocation, ParadiseDimensionData> entry
+                : savedData.getDimensions().entrySet()) {
+
+            if (loadDynamicDimension(loader, entry.getKey(), entry.getValue())) {
+                loaded++;
+            }
+        }
+
+        Paradise.LOGGER.info("Loaded {} Paradise dimensions", loaded);
     }
 
-    private Holder<DimensionType> getTypeHolder(ParadiseType type) {
-        return switch (type) {
-            case DAY -> this.typeHolderDay;
-            case NIGHT -> this.typeHolderNight;
-            default -> this.typeHolderError;
-        };
+    private boolean loadDynamicDimension(
+            DynamicDimensionLoadCallback.DynamicDimensionLoader loader,
+            ResourceLocation id,
+            ParadiseDimensionData data
+    ) {
+        if (!canCreateDimension(id)) {
+            Paradise.LOGGER.warn("Cannot load Paradise dimension '{}': ID is already in use", id);
+            return false;
+        }
+
+        ResourceKey<Level> key = ResourceKey.create(Registries.DIMENSION, id);
+
+        ChunkGenerator generator = createChunkGenerator(data.chunkGenerator(), key);
+
+        if (generator == null) {
+            return false;
+        }
+
+        ServerLevel level = loader.loadDynamicDimension(id, generator, createDimensionType());
+
+        applyWorldBorder(level);
+        return true;
     }
 
-    private ChunkGenerator getChunkGenerator(ParadiseType type, ResourceKey<Level> key) {
-        return switch (type) {
-            case ERROR -> new ErrorChunkGenerator(server.registryAccess(), key);
-            default -> new ParadiseChunkGenerator(server.registryAccess(), key);
-        };
+
+    public void createIfAbsent(ResourceLocation id, ParadiseDimensionPreset preset) {
+        createIfAbsent(id, preset.createData());
+    }
+
+    public void createIfAbsent(ResourceLocation id, ParadiseDimensionData data) {
+        ParadiseDimensionSavedData savedData = getSavedData();
+
+        if (savedData.containsDimension(id)) {
+            return;
+        }
+
+        ServerLevel level = createDynamicLevel(id, false, data);
+
+        if (level == null) {
+            Paradise.LOGGER.warn("Failed to create Paradise dimension '{}'", id);
+            return;
+        }
+
+        applyWorldBorder(level);
+        savedData.addDimension(id, data);
+
+        Paradise.LOGGER.debug("Created new dimension {}", id);
+    }
+
+    public @Nullable ServerLevel createDynamicLevel(ResourceLocation id, boolean deleteData, ParadiseDimensionPreset preset) {
+        return createDynamicLevel(id, deleteData, preset.createData());
+    }
+
+    public @Nullable ServerLevel createDynamicLevel(
+            @NotNull ResourceLocation id,
+            boolean deleteData,
+            @NotNull ParadiseDimensionData data
+    ) {
+        DynamicDimensionRegistry registry = DynamicDimensionRegistry.from(server);
+
+        if (!registry.canCreateDimension(id)) {
+            return null;
+        }
+
+        ResourceKey<Level> key = ResourceKey.create(Registries.DIMENSION, id);
+
+        ChunkGenerator generator = createChunkGenerator(data.chunkGenerator(), key);
+
+        if (generator == null) {
+            return null;
+        }
+
+        DimensionType dimensionType = createDimensionType();
+
+        return deleteData
+                ? registry.createDynamicDimension(id, generator, dimensionType)
+                : registry.loadDynamicDimension(id, generator, dimensionType);
+    }
+
+    public boolean deleteDynamicDimension(@NotNull ResourceLocation id, @Nullable PlayerRemover remover) {
+        if (id.equals(NULLSPACE)) {
+            return false;
+        }
+
+        DynamicDimensionRegistry registry = DynamicDimensionRegistry.from(server);
+
+        if (!registry.deleteDynamicDimension(id, remover)) {
+            return false;
+        }
+
+        getSavedData().deleteDimension(id);
+        return true;
+    }
+
+    public boolean dynamicDimensionExists(@NotNull ResourceKey<Level> key) {
+        return DynamicDimensionRegistry.from(server).dynamicDimensionExists(key);
+    }
+
+    public boolean anyDimensionExists(@NotNull ResourceLocation id) {
+        return DynamicDimensionRegistry.from(server).anyDimensionExists(id);
+    }
+
+    public boolean canDeleteDimension(@NotNull ResourceKey<Level> key) {
+        return DynamicDimensionRegistry.from(server).canDeleteDimension(key);
+    }
+
+    public boolean canCreateDimension(@NotNull ResourceLocation id) {
+        return DynamicDimensionRegistry.from(server).canCreateDimension(id);
+    }
+
+    public @Nullable ParadiseDimensionData getDimensionData(ResourceLocation id) {
+        ParadiseDimensionSavedData data = getSavedDataIfAvailable();
+        return data == null ? null : data.getDimension(id);
+    }
+
+    public @Nullable ParadiseDimensionSettings getSettings(ResourceLocation id) {
+        ParadiseDimensionData data = getDimensionData(id);
+        return data == null ? null : data.settings();
+    }
+
+    public boolean setSettings(ResourceLocation id, ParadiseDimensionSettings settings) {
+        if (!getSavedData().containsDimension(id)) {
+            return false;
+        }
+
+        getSavedData().setSettings(id, settings);
+        return true;
+    }
+
+    @Nullable
+    private ParadiseDimensionSavedData getSavedDataIfAvailable() {
+        if (this.savedData != null) {
+            return this.savedData;
+        }
+        ServerLevel overworld = server.overworld();
+
+        // Says never null, but keeping it for LevelTimeAccessMixin (was calling before server.overworld() was ready)
+        if (overworld == null) {
+            return null;
+        }
+        this.savedData = ParadiseDimensionSavedData.getOrCreate(overworld);
+        return this.savedData;
+    }
+
+    private ParadiseDimensionSavedData getSavedData() {
+        return Objects.requireNonNull(getSavedDataIfAvailable(), "ParadiseDimensionSavedData accessed before the overworld was initialized");
+    }
+
+    @Nullable
+    private ChunkGenerator createChunkGenerator(ResourceLocation id, ResourceKey<Level> key) {
+        ChunkGenerator generator = ModChunkGenerators.create(id, server.registryAccess(), key);
+
+        if (generator == null) {
+            Paradise.LOGGER.error("Unknown chunk generator '{}' for Paradise dimension '{}'", id, key.location());
+        }
+
+        return generator;
+    }
+
+    private DimensionType createDimensionType() {
+        DimensionType template = dimensionTypeHolderTemplate.value();
+        return new DimensionType(
+                template.fixedTime(),
+                template.hasSkyLight(),
+                template.hasCeiling(),
+                template.ultraWarm(),
+                template.natural(),
+                template.coordinateScale(),
+                template.bedWorks(),
+                template.respawnAnchorWorks(),
+                template.minY(),
+                template.height(),
+                template.logicalHeight(),
+                template.infiniburn(),
+                template.effectsLocation(),
+                template.ambientLight(),
+                template.monsterSettings()
+        );
+    }
+
+
+    // Border stuff
+
+    private void applyWorldBorder(@Nullable ServerLevel level) {
+        if (level == null) {
+            return;
+        }
+
+        WorldBorder border = level.getWorldBorder();
+        double borderSize = Paradise.CONFIG.borderSize;
+
+        border.setCenter(0, 0);
+        border.setSize(borderSize);
+        border.setAbsoluteMaxSize((int) borderSize);
+        border.setWarningBlocks(0);
+        border.setWarningTime(0);
+        border.setDamageSafeZone(0);
+        border.setDamagePerBlock(0);
+
+        border.addListener(new ParadiseWorldBorderListener(border, borderSize));
+
+        ((ServerLevelData) level.getLevelData()).setWorldBorder(border.createSettings());
+
+        level.setSpawnSettings(false, false);
+    }
+
+    private static final class ParadiseWorldBorderListener
+            implements BorderChangeListener {
+
+        private final WorldBorder border;
+        private final double borderSize;
+
+        private boolean correcting;
+
+        private ParadiseWorldBorderListener(WorldBorder border, double borderSize) {
+            this.border = border;
+            this.borderSize = borderSize;
+        }
+
+        private void correct(Runnable action) {
+            if (correcting) {
+                return;
+            }
+
+            correcting = true;
+
+            try {
+                action.run();
+            } finally {
+                correcting = false;
+            }
+        }
+
+        @Override
+        public void onBorderSizeSet(WorldBorder border, double size) {
+            correct(() -> this.border.setSize(this.borderSize));
+        }
+
+        @Override
+        public void onBorderSizeLerping(
+                WorldBorder border,
+                double fromSize,
+                double toSize,
+                long time
+        ) {
+            correct(() -> this.border.setSize(this.borderSize));
+        }
+
+        @Override
+        public void onBorderCenterSet(
+                WorldBorder border,
+                double x,
+                double z
+        ) {
+            correct(() -> this.border.setCenter(0, 0));
+        }
+
+        @Override
+        public void onBorderSetWarningTime(
+                WorldBorder border,
+                int time
+        ) {
+            correct(() -> this.border.setWarningTime(0));
+        }
+
+        @Override
+        public void onBorderSetWarningBlocks(
+                WorldBorder border,
+                int blocks
+        ) {
+            correct(() -> this.border.setWarningBlocks(0));
+        }
+
+        @Override
+        public void onBorderSetDamagePerBlock(
+                WorldBorder border,
+                double damage
+        ) {
+            correct(() -> this.border.setDamagePerBlock(0));
+        }
+
+        @Override
+        public void onBorderSetDamageSafeZOne(
+                WorldBorder border,
+                double distance
+        ) {
+            correct(() -> this.border.setDamageSafeZone(0));
+        }
     }
 }

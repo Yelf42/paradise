@@ -1,0 +1,13 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    {
+      "item": "paradise:digital_grass_block"
+    }
+  ],
+  "result": {
+    "count": 8,
+    "id": "paradise:digital_grass_layer"
+  }
+}

@@ -2,6 +2,7 @@ package com.yelf42.paradise.blocks;
 
 import com.yelf42.paradise.Paradise;
 import com.yelf42.paradise.registry.ModBlocks;
+import com.yelf42.paradise.util.ParadiseDimensionUtil;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.server.level.ServerLevel;
@@ -62,7 +63,7 @@ public class DigitalAsparagus extends Block implements SimpleWaterloggedBlock, B
         boolean flag = fluidstate.getType() == Fluids.WATER;
         BlockState defaultState = super.getStateForPlacement(context).setValue(WATERLOGGED, flag);
         Level level = context.getLevel();
-        boolean digital = level.dimensionTypeRegistration().is(Paradise.PARADISE_DIMENSIONS);
+        boolean digital = ParadiseDimensionUtil.isParadiseDimension(level);
         if (!digital || defaultState == null) return null;
 
         BlockPos pos = context.getClickedPos();

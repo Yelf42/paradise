@@ -1,11 +1,13 @@
 package com.yelf42.paradise.mixin;
 
 import com.yelf42.paradise.Paradise;
+import com.yelf42.paradise.dimensions.DimensionRegistry;
 import com.yelf42.paradise.dimensions.IntrudersSavedData;
 import com.yelf42.paradise.dimensions.TransitLogSavedData;
 import com.yelf42.paradise.dimensions.WhitelistsSavedData;
 import com.yelf42.paradise.items.BackupRecordItem;
 import com.yelf42.paradise.registry.ModComponents;
+import com.yelf42.paradise.util.ParadiseDimensionUtil;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -44,11 +46,9 @@ public class ServerPlayerMixin {
         ServerPlayer player = (ServerPlayer) (Object) this;
         ServerLevel level = (ServerLevel) player.level();
 
-        if (Paradise.CONFIG.safeRespawn && level.dimensionTypeRegistration().is(Paradise.PARADISE_DIMENSIONS)) {
+        if (Paradise.CONFIG.safeRespawn && ParadiseDimensionUtil.isParadiseDimension(level)) {
 
-            boolean inNullspace = level.dimensionTypeRegistration().is(
-                    ResourceKey.create(Registries.DIMENSION_TYPE,
-                            Paradise.identifier("paradise_dimension_error")));
+            boolean inNullspace = level.dimensionTypeRegistration().is(DimensionRegistry.NULLSPACE);
 
             IntrudersSavedData intrudersSavedData = IntrudersSavedData.getOrCreate(level);
             boolean isIntruder = intrudersSavedData.isIntruder(player.getUUID());

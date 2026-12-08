@@ -9,6 +9,7 @@ import com.yelf42.paradise.registry.ModBlockEntities;
 import com.yelf42.paradise.registry.ModBlocks;
 import com.yelf42.paradise.registry.ModItems;
 import com.yelf42.paradise.registry.ModParticles;
+import com.yelf42.paradise.util.ParadiseDimensionUtil;
 import dev.ryanhcode.sable.companion.SableCompanion;
 import dev.ryanhcode.sable.companion.SubLevelAccess;
 import dev.ryanhcode.sable.companion.math.Pose3dc;
@@ -75,7 +76,7 @@ public class DigitalUploaderBlock extends BaseEntityBlock implements Portal {
 
     @Override
     public @Nullable BlockState getStateForPlacement(BlockPlaceContext context) {
-        boolean digital = context.getLevel().dimensionTypeRegistration().is(Paradise.PARADISE_DIMENSIONS);
+        boolean digital = ParadiseDimensionUtil.isParadiseDimension(context.getLevel());
         if (!digital) return null;
         return this.defaultBlockState().setValue(FACING, context.getHorizontalDirection().getOpposite());
     }

@@ -33,6 +33,7 @@ public class ModItems {
     public static final Item GARDENING_STAFF = registerItem("gardening_staff", GardeningStaffItem::new, new Item.Properties().rarity(Rarity.RARE).stacksTo(1));
     public static final Item SCULPTING_STAFF = registerItem("sculpting_staff", SculptingStaffItem::new, new Item.Properties().rarity(Rarity.RARE).stacksTo(1));
     public static final Item DIGITAL_ARROW = registerItem("digital_arrow", DigitalArrowItem::new, new Item.Properties().rarity(Rarity.RARE).stacksTo(64));
+    public static final Item DIGITAL_PINGER = registerItem("digital_pinger", DigitalPingerItem::new, new Item.Properties().rarity(Rarity.RARE).stacksTo(1));
 
 
     private static ResourceKey<Item> vanillaItemId(String name) {
@@ -72,7 +73,7 @@ public class ModItems {
 
     // TAB
     public static final CreativeModeTab PARADISE_TAB = Services.PLATFORM.tabBuilder()
-            .icon(() -> new ItemStack(ModBlocks.DIGITAL_GRASS_BARRIER.asItem()))
+            .icon(() -> new ItemStack(ModItems.ADDRESS_CHIP.asItem()))
             .title(Component.translatable("itemGroup.paradise"))
             .displayItems((itemDisplayParameters, output) -> {
                 ModItems.REGISTERED_ITEMS.forEach((s, item) -> output.accept(item));

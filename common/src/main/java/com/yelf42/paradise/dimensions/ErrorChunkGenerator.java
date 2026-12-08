@@ -1,7 +1,9 @@
 package com.yelf42.paradise.dimensions;
 
 import com.google.common.collect.ImmutableList;
+import com.mojang.serialization.Codec;
 import com.mojang.serialization.MapCodec;
+import com.mojang.serialization.codecs.RecordCodecBuilder;
 import com.yelf42.paradise.Paradise;
 import com.yelf42.paradise.registry.ModBlocks;
 import net.minecraft.core.BlockPos;
@@ -28,33 +30,33 @@ import java.util.concurrent.CompletableFuture;
 
 public class ErrorChunkGenerator extends ChunkGenerator {
 
-    private final String level;
+    public static final MapCodec<ErrorChunkGenerator> CODEC = RecordCodecBuilder.mapCodec(instance -> instance.group(
+            BiomeSource.CODEC.fieldOf("biome_source").forGetter(ChunkGenerator::getBiomeSource),
+            Codec.LONG.fieldOf("noise_seed").forGetter(generator -> generator.noiseSeed))
+            .apply(instance, ErrorChunkGenerator::new));
+
+    private final long noiseSeed;
+    private final PerlinSimplexNoise noise;
 
     public ErrorChunkGenerator(RegistryAccess registryAccess, ResourceKey<Level> level) {
         this(new FixedBiomeSource(
-                registryAccess.registryOrThrow(Registries.BIOME)
-                        .getHolderOrThrow(ResourceKey.create(Registries.BIOME, Paradise.identifier("error")))
-        ), level.location().getPath());
+                registryAccess.registryOrThrow(Registries.BIOME).getHolderOrThrow(
+                        ResourceKey.create(Registries.BIOME, Paradise.identifier("error")))),
+                new Random().nextLong());
     }
 
-    private final WorldgenRandom random;
-    private final PerlinSimplexNoise noise;
-
-    private ErrorChunkGenerator(BiomeSource biomeSource, String level) {
+    private ErrorChunkGenerator(BiomeSource biomeSource, long noiseSeed) {
         super(biomeSource);
-        this.random = new WorldgenRandom(new LegacyRandomSource(new Random().nextLong()));
-        this.noise = new PerlinSimplexNoise(this.random, ImmutableList.of(0, 0, 0)); // 3 octaves
-        this.level = level;
+
+        this.noiseSeed = noiseSeed;
+
+        WorldgenRandom random = new WorldgenRandom(new LegacyRandomSource(noiseSeed));
+
+        this.noise = new PerlinSimplexNoise(random, ImmutableList.of(0, 0, 0));
     }
-
-    public static final MapCodec<ErrorChunkGenerator> CODEC = MapCodec.unit(
-            () -> new ErrorChunkGenerator(null, "")
-    );
-
-
 
     @Override
-    protected MapCodec<? extends ChunkGenerator> codec() {
+    protected @NotNull MapCodec<? extends ChunkGenerator> codec() {
         return CODEC;
     }
 
@@ -76,9 +78,7 @@ public class ErrorChunkGenerator extends ChunkGenerator {
     }
 
     @Override
-    public void applyCarvers(WorldGenRegion region, long seed, RandomState random,
-                             BiomeManager biomeManager, StructureManager structureManager,
-                             ChunkAccess chunk, GenerationStep.Carving step) {
+    public void applyCarvers(WorldGenRegion region, long seed, RandomState random, BiomeManager biomeManager, StructureManager structureManager, ChunkAccess chunk, GenerationStep.Carving step) {
         // No carvers in a pocket dimension
     }
 
@@ -87,7 +87,7 @@ public class ErrorChunkGenerator extends ChunkGenerator {
         if (level.getRandom().nextBoolean()) return;
 
         ChunkPos chunkPos = chunk.getPos();
-        if (chunkPos.distanceSquared(new ChunkPos(0,0)) > 49) return;
+        if (chunkPos.distanceSquared(new ChunkPos(0, 0)) > 49) return;
 
         int x = chunkPos.getMinBlockX() + 1 + level.getRandom().nextInt(14);
         int z = chunkPos.getMinBlockZ() + 1 + level.getRandom().nextInt(14);
@@ -119,12 +119,11 @@ public class ErrorChunkGenerator extends ChunkGenerator {
     }
 
     @Override
-    public @NotNull CompletableFuture<ChunkAccess> fillFromNoise(
-            Blender blender, RandomState randomState,
-            StructureManager structureManager, ChunkAccess chunk) {
+    public @NotNull CompletableFuture<ChunkAccess> fillFromNoise(Blender blender, RandomState randomState, StructureManager structureManager, ChunkAccess chunk) {
 
         ChunkPos chunkPos = chunk.getPos();
-        if (chunkPos.x > 12 || chunkPos.x < -12 || chunkPos.z > 12 || chunkPos.z < -12) return CompletableFuture.completedFuture(chunk);
+        if (chunkPos.x > 12 || chunkPos.x < -12 || chunkPos.z > 12 || chunkPos.z < -12)
+            return CompletableFuture.completedFuture(chunk);
 
         int hillAmplitude = 6; // how tall the hills are
         double scale = 0.08;  // lower = broader/smoother hills

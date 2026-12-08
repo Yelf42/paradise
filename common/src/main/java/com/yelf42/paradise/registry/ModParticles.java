@@ -17,11 +17,10 @@ public class ModParticles {
 
     public static final LinkedHashMap<String, ParticleType<?>> REGISTERED_PARTICLES = new LinkedHashMap<>();
 
-    public static final SimpleParticleType DAY_RIPPLE = registerSimple("day_ripple");
-    public static final SimpleParticleType NIGHT_RIPPLE = registerSimple("night_ripple");
-    public static final SimpleParticleType ERROR_RIPPLE = registerSimple("error_ripple");
+    public static final SimpleParticleType RIPPLE = registerSimple("ripple");
 
     public static final SimpleParticleType BITS = registerSimple("bits");
+    public static final SimpleParticleType LASTING_BITS = registerSimple("lasting_bits");
     public static final SimpleParticleType ASCENDING_BITS = registerSimple("ascending_bits");
 
     private static SimpleParticleType registerSimple(String name) {

@@ -3,7 +3,9 @@ package com.yelf42.paradise.items;
 import com.mojang.datafixers.util.Pair;
 import com.yelf42.paradise.Paradise;
 import com.yelf42.paradise.registry.ModComponents;
+import com.yelf42.paradise.registry.ModParticles;
 import com.yelf42.paradise.registry.ModSounds;
+import com.yelf42.paradise.util.TooltipUtil;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
@@ -13,8 +15,11 @@ import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.SoundSource;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.InteractionResultHolder;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
@@ -31,6 +36,45 @@ public class ServerLocatorItem extends Item {
 
     public ServerLocatorItem(Properties properties) {
         super(properties);
+    }
+
+    @Override
+    public InteractionResultHolder<ItemStack> use(Level level, Player player, InteractionHand hand) {
+        ItemStack stack = player.getItemInHand(hand);
+
+        if (player.getCooldowns().isOnCooldown(this)) {
+            return InteractionResultHolder.fail(stack);
+        }
+
+        if (level.isClientSide) {
+            return InteractionResultHolder.sidedSuccess(stack, true);
+        }
+
+        ServerLevel serverLevel = (ServerLevel) level;
+
+        BlockPos playerPos = player.blockPosition();
+        BlockPos bunkerPos = locateBunker(serverLevel, playerPos);
+
+        if (bunkerPos == null) {
+            return InteractionResultHolder.fail(stack);
+        }
+
+        long dx = (long) bunkerPos.getX() - playerPos.getX();
+        long dz = (long) bunkerPos.getZ() - playerPos.getZ();
+
+        int dist = (int) Math.sqrt(dx * dx + dz * dz);
+
+        // Only usable outside the locator's beeping range
+        if (dist <= 264) {
+            return InteractionResultHolder.fail(stack);
+        }
+
+        level.playSound(null, playerPos, ModSounds.DIGITAL_PINGER, SoundSource.PLAYERS, 0.25f, 1.0f + 0.1f * (level.getRandom().nextFloat()));
+        spawnDirectionParticles(serverLevel, player, dx, dz);
+
+        player.getCooldowns().addCooldown(this, 20 * 30);
+
+        return InteractionResultHolder.sidedSuccess(stack, false);
     }
 
     @Override
@@ -107,9 +151,23 @@ public class ServerLocatorItem extends Item {
     public void appendHoverText(ItemStack stack, TooltipContext context, List<Component> tooltipComponents, TooltipFlag tooltipFlag) {
         super.appendHoverText(stack, context, tooltipComponents, tooltipFlag);
         ModComponents.ServerLocatorComponent serverLocatorComponent = stack.get(ModComponents.SERVER_LOCATION);
-        tooltipComponents.add(Component.translatable("tooltip.item.server_locator_help").withStyle(ChatFormatting.GRAY));
+        MutableComponent tooltip = Component.translatable("tooltip.item.server_locator_help").withStyle(ChatFormatting.GRAY);
+        tooltipComponents.addAll(TooltipUtil.splitLines(tooltip));
         if (serverLocatorComponent != null) {
             serverLocatorComponent.addToTooltip(context, tooltipComponents::add, tooltipFlag);
+        }
+    }
+
+    private static void spawnDirectionParticles(ServerLevel level, Player player, long dx, long dz) {
+        double distance = Math.sqrt((double) dx * dx + (double) dz * dz);
+        double dirX = dx / distance;
+        double dirZ = dz / distance;
+        double y = player.getEyeY() - 1.25;
+
+        for (double d = 1.5; d <= 6.0; d += 0.5) {
+            double x = player.getX() + dirX * d;
+            double z = player.getZ() + dirZ * d;
+            level.sendParticles(ModParticles.LASTING_BITS, x, y, z, 1, 0, 0, 0, 0);
         }
     }
 }

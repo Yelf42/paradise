@@ -4,7 +4,9 @@ import com.mojang.serialization.MapCodec;
 import com.yelf42.paradise.Paradise;
 import com.yelf42.paradise.dimensions.TransitLogSavedData;
 import com.yelf42.paradise.registry.ModPackets;
+import com.yelf42.paradise.util.ParadiseDimensionUtil;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.network.protocol.common.ClientboundCustomPayloadPacket;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
@@ -35,6 +37,7 @@ public class DigitalTransitRecord extends BaseEntityBlock {
 
     public DigitalTransitRecord(Properties properties) {
         super(properties);
+        this.registerDefaultState(this.stateDefinition.any().setValue(FACING, Direction.NORTH));
     }
 
     @Override
@@ -54,7 +57,7 @@ public class DigitalTransitRecord extends BaseEntityBlock {
 
     @Override
     public @Nullable BlockState getStateForPlacement(BlockPlaceContext context) {
-        boolean digital = context.getLevel().dimensionTypeRegistration().is(Paradise.PARADISE_DIMENSIONS);
+        boolean digital = ParadiseDimensionUtil.isParadiseDimension(context.getLevel());
         if (!digital) return null;
         return this.defaultBlockState().setValue(FACING, context.getHorizontalDirection().getOpposite());
     }

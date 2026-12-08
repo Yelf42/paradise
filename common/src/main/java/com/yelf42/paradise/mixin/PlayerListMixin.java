@@ -1,6 +1,7 @@
 package com.yelf42.paradise.mixin;
 
 import com.yelf42.paradise.Paradise;
+import com.yelf42.paradise.util.ParadiseDimensionUtil;
 import net.minecraft.network.protocol.game.ClientboundInitializeBorderPacket;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -15,7 +16,7 @@ public class PlayerListMixin {
 
     @Inject(method = "sendLevelInfo", at = @At("RETURN"))
     private void onSendLevelInfo(ServerPlayer player, ServerLevel level, CallbackInfo ci) {
-        if (level.dimensionTypeRegistration().is(Paradise.PARADISE_DIMENSIONS)) {
+        if (ParadiseDimensionUtil.isParadiseDimension(level)) {
             player.connection.send(new ClientboundInitializeBorderPacket(level.getWorldBorder()));
         }
     }

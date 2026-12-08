@@ -4,6 +4,7 @@ import com.yelf42.paradise.Paradise;
 import com.yelf42.paradise.registry.ModEntities;
 import com.yelf42.paradise.registry.ModItems;
 import com.yelf42.paradise.registry.ModParticles;
+import com.yelf42.paradise.util.ParadiseDimensionUtil;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.EntityType;
@@ -71,7 +72,7 @@ public class DigitalArrow extends AbstractArrow {
 
     @Override
     protected void onHitEntity(EntityHitResult result) {
-        if (this.level().dimensionTypeRegistration().is(Paradise.PARADISE_DIMENSIONS)) {
+        if (ParadiseDimensionUtil.isParadiseDimension(this.level())) {
             super.onHitEntity(result);
         }
     }

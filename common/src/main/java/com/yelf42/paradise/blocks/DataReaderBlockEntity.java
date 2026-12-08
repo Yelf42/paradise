@@ -127,10 +127,8 @@ public class DataReaderBlockEntity extends BlockEntity implements Clearable, Con
                 if (hasDisc == 2) {
                     level.setBlock(pos, state.setValue(DataReaderBlock.HAS_DISC, 1), 3);
                 }
-                return;
             } else if ((hasDisc == 1) && !dataReader.cooldown && !dataReader.invalidItem()) {
                 level.setBlock(pos, state.setValue(DataReaderBlock.HAS_DISC, 2), 3);
-                return;
             }
         }
     }

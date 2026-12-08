@@ -2,12 +2,12 @@ package com.yelf42.paradise;
 
 
 import com.yelf42.paradise.blocks.DigitalWhitelistControllerBlockEntity;
-import com.yelf42.paradise.dimensions.*;
+import com.yelf42.paradise.dimensions.IntrudersSavedData;
+import com.yelf42.paradise.dimensions.WhitelistsSavedData;
 import com.yelf42.paradise.entities.DigitalFish;
+import com.yelf42.paradise.network.NeoForgeDimensionNetworking;
 import com.yelf42.paradise.platform.NeoForgePlatformHelper;
 import com.yelf42.paradise.registry.*;
-import net.minecraft.client.Minecraft;
-import net.minecraft.client.multiplayer.ClientPacketListener;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Registry;
 import net.minecraft.core.registries.Registries;
@@ -16,19 +16,14 @@ import net.minecraft.resources.ResourceKey;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
-import net.minecraft.world.level.ChunkPos;
-import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.entity.BlockEntity;
-import net.minecraft.world.level.dimension.DimensionType;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.fml.common.Mod;
 import net.neoforged.fml.event.lifecycle.FMLCommonSetupEvent;
-import net.neoforged.fml.loading.FMLEnvironment;
 import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.event.RegisterCommandsEvent;
 import net.neoforged.neoforge.event.entity.EntityAttributeCreationEvent;
-import net.neoforged.neoforge.event.level.LevelEvent;
 import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
 import net.neoforged.neoforge.network.handling.IPayloadContext;
 import net.neoforged.neoforge.network.handling.IPayloadHandler;
@@ -51,6 +46,8 @@ public class ParadiseNeoforge {
 
         NeoForgePlatformHelper.register(eventBus);
 
+        bind(Registries.CHUNK_GENERATOR, ModChunkGenerators::register);
+
         bind(Registries.STRUCTURE_PLACEMENT, ModStructurePlacementTypes::register);
 
         bind(Registries.PARTICLE_TYPE, ModParticles::register);
@@ -69,10 +66,6 @@ public class ParadiseNeoforge {
         bind(Registries.ENTITY_TYPE, ModEntities::register);
         eventBus.addListener(this::registerEntityAttributes);
 
-        bind(Registries.CHUNK_GENERATOR, register ->
-                register.accept(ParadiseChunkGenerator.CODEC, Paradise.identifier("paradise_generator"))
-        );
-
         ModEffects.init();
 
         eventBus.addListener(this::setupDispenserBehaviors);
@@ -85,15 +78,14 @@ public class ParadiseNeoforge {
             eventBus.addListener(ParadiseNeoforgeClient::registerParticleFactories);
             eventBus.addListener(ParadiseNeoforgeClient::registerShaders);
 
+            NeoForge.EVENT_BUS.addListener(ParadiseNeoforgeClient::onClientLogout);
         }
         eventBus.addListener(this::registerPayloadHandlersS2C);
         eventBus.addListener(this::registerPayloadHandlersC2S);
 
-        NeoForge.EVENT_BUS.addListener(this::registerCommands);
+        NeoForgeDimensionNetworking.registerServer();
 
-        // Doesn't seem to do anything, and idk why I added them (not in DynDim)
-        //NeoForge.EVENT_BUS.addListener(this::onLevelLoad);
-        //NeoForge.EVENT_BUS.addListener(this::onLevelUnload);
+        NeoForge.EVENT_BUS.addListener(this::registerCommands);
 
         Paradise.init();
 
@@ -111,23 +103,6 @@ public class ParadiseNeoforge {
         event.enqueueWork(ModDispenserBehaviours::registerDispenserBehavior);
     }
 
-    public void onLevelLoad(LevelEvent.Load event) {
-        if (event.getLevel() instanceof ServerLevel level) {
-            ResourceKey<Level> key = level.dimension();
-            for (DimensionAddedCallback callback : DimensionRegistry.DIMENSION_ADDED_EVENT) {
-                callback.dimensionAdded(key, level);
-            }
-        }
-    }
-    public void onLevelUnload(LevelEvent.Unload event) {
-        if (event.getLevel() instanceof ServerLevel level) {
-            ResourceKey<Level> key = level.dimension();
-            for (DimensionRemovedCallback callback : DimensionRegistry.DIMENSION_REMOVED_EVENT) {
-                callback.dimensionRemoved(key, level);
-            }
-        }
-    }
-
     private void registerEntityAttributes(EntityAttributeCreationEvent event) {
         event.put(ModEntities.DIGITAL_FISH, DigitalFish.createAttributes().build());
     }
@@ -138,22 +113,84 @@ public class ParadiseNeoforge {
 
     public void registerPayloadHandlersS2C(RegisterPayloadHandlersEvent event) {
         PayloadRegistrar registrar = event.registrar(Paradise.MOD_ID);
-        registrar.playToClient(ModPackets.CreateDimensionPayload.ID, ModPackets.CreateDimensionPayload.CODEC,
-                ClientPayloadHandler::handleCreateDimension);
-        registrar.playToClient(ModPackets.RemoveDimensionPayload.ID, ModPackets.RemoveDimensionPayload.CODEC,
-                ClientPayloadHandler::handleRemoveDimension);
 
-        registrar.playToClient(ModPackets.OpenTransitLogPayload.ID, ModPackets.OpenTransitLogPayload.CODEC,
-                clientOnly(() -> ParadiseNeoforgeClient.ClientPayloadHandler::handleOpenTransitLog));
-        registrar.playToClient(ModPackets.OpenWhitelistPayload.ID, ModPackets.OpenWhitelistPayload.CODEC,
-                clientOnly(() -> ParadiseNeoforgeClient.ClientPayloadHandler::handleOpenWhitelist));
+        // Screens
+        registrar.playToClient(
+                ModPackets.OpenTransitLogPayload.ID,
+                ModPackets.OpenTransitLogPayload.CODEC,
+                clientOnly(() -> ParadiseNeoforgeClient.ClientPayloadHandler::handleOpenTransitLog)
+        );
+
+        registrar.playToClient(
+                ModPackets.OpenWhitelistPayload.ID,
+                ModPackets.OpenWhitelistPayload.CODEC,
+                clientOnly(() -> ParadiseNeoforgeClient.ClientPayloadHandler::handleOpenWhitelist)
+        );
+
+        // Dimension synchronization
+        registrar.playToClient(
+                ModPackets.SyncParadiseDimensionsPayload.ID,
+                ModPackets.SyncParadiseDimensionsPayload.CODEC,
+                clientOnly(() -> ParadiseNeoforgeClient.ClientPayloadHandler::handleSyncDimensions)
+        );
+
+        registrar.playToClient(
+                ModPackets.UpdateParadiseDimensionPayload.ID,
+                ModPackets.UpdateParadiseDimensionPayload.CODEC,
+                clientOnly(() -> ParadiseNeoforgeClient.ClientPayloadHandler::handleUpdateDimension)
+        );
+
+        registrar.playToClient(
+                ModPackets.RemoveParadiseDimensionPayload.ID,
+                ModPackets.RemoveParadiseDimensionPayload.CODEC,
+                clientOnly(() -> ParadiseNeoforgeClient.ClientPayloadHandler::handleRemoveDimension)
+        );
+
+        // Visual settings screens
+        registrar.playToClient(
+                ModPackets.OpenTintSettingsPayload.ID,
+                ModPackets.OpenTintSettingsPayload.CODEC,
+                clientOnly(() -> ParadiseNeoforgeClient.ClientPayloadHandler::handleOpenTintSettings)
+        );
+
+        registrar.playToClient(
+                ModPackets.OpenFogSettingsPayload.ID,
+                ModPackets.OpenFogSettingsPayload.CODEC,
+                clientOnly(() -> ParadiseNeoforgeClient.ClientPayloadHandler::handleOpenFogSettings)
+        );
+
+        registrar.playToClient(
+                ModPackets.OpenSkySettingsPayload.ID,
+                ModPackets.OpenSkySettingsPayload.CODEC,
+                clientOnly(() -> ParadiseNeoforgeClient.ClientPayloadHandler::handleOpenSkySettings)
+        );
+
+        registrar.playToClient(
+                ModPackets.OpenWeatherSettingsPayload.ID,
+                ModPackets.OpenWeatherSettingsPayload.CODEC,
+                clientOnly(() -> ParadiseNeoforgeClient.ClientPayloadHandler::handleOpenWeatherSettings)
+        );
     }
     public void registerPayloadHandlersC2S(RegisterPayloadHandlersEvent event) {
         PayloadRegistrar registrar = event.registrar(Paradise.MOD_ID);
-        registrar.playToServer(ModPackets.MutateWhitelistPayload.ID, ModPackets.MutateWhitelistPayload.CODEC,
-                ServerPayloadHandler::handleMutateWhitelist);
-        registrar.playToServer(ModPackets.CloseWhitelistPayload.ID, ModPackets.CloseWhitelistPayload.CODEC,
-                ServerPayloadHandler::handleCloseWhitelist);
+
+        registrar.playToServer(
+                ModPackets.MutateWhitelistPayload.ID,
+                ModPackets.MutateWhitelistPayload.CODEC,
+                ServerPayloadHandler::handleMutateWhitelist
+        );
+
+        registrar.playToServer(
+                ModPackets.CloseWhitelistPayload.ID,
+                ModPackets.CloseWhitelistPayload.CODEC,
+                ServerPayloadHandler::handleCloseWhitelist
+        );
+
+        registrar.playToServer(
+                ModPackets.SetDimensionVisualSettingsPayload.ID,
+                ModPackets.SetDimensionVisualSettingsPayload.CODEC,
+                NeoForgeDimensionNetworking::handleVisualSettingsUpdate
+        );
     }
     private static <T extends CustomPacketPayload> IPayloadHandler<T> clientOnly(
             java.util.function.Supplier<IPayloadHandler<T>> supplier) {
@@ -162,32 +199,6 @@ public class ParadiseNeoforge {
                 supplier.get().handle(payload, context);
             }
         };
-    }
-
-    public static class ClientPayloadHandler {
-        public static void handleCreateDimension(ModPackets.CreateDimensionPayload payload, IPayloadContext context) {
-            ResourceLocation id = payload.id();
-            DimensionType type = payload.dimensionType().value();
-
-            context.enqueueWork(() -> {
-                Minecraft client = Minecraft.getInstance();
-                ClientPacketListener handler = client.getConnection();
-                RegistryUtil.registerUnfreezeExact(handler.registryAccess().registryOrThrow(Registries.DIMENSION_TYPE), id, type);
-                handler.levels().add(ResourceKey.create(Registries.DIMENSION, id));
-            });
-        }
-
-        public static void handleRemoveDimension(ModPackets.RemoveDimensionPayload payload, IPayloadContext context) {
-            ResourceLocation id = payload.id();
-
-            context.enqueueWork(() -> {
-                Minecraft client = Minecraft.getInstance();
-                ClientPacketListener handler = client.getConnection();
-
-                RegistryUtil.unregister(handler.registryAccess().registryOrThrow(Registries.DIMENSION_TYPE), id);
-                handler.levels().remove(ResourceKey.create(Registries.DIMENSION, id));
-            });
-        }
     }
 
     public static class ServerPayloadHandler {
