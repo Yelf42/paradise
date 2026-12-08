@@ -16,6 +16,8 @@ import net.minecraft.resources.ResourceKey;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.item.crafting.RecipeHolder;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.IEventBus;
@@ -24,12 +26,14 @@ import net.neoforged.fml.event.lifecycle.FMLCommonSetupEvent;
 import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.event.RegisterCommandsEvent;
 import net.neoforged.neoforge.event.entity.EntityAttributeCreationEvent;
+import net.neoforged.neoforge.event.entity.player.PlayerEvent;
 import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
 import net.neoforged.neoforge.network.handling.IPayloadContext;
 import net.neoforged.neoforge.network.handling.IPayloadHandler;
 import net.neoforged.neoforge.network.registration.PayloadRegistrar;
 import net.neoforged.neoforge.registries.RegisterEvent;
 
+import java.util.List;
 import java.util.function.BiConsumer;
 import java.util.function.Consumer;
 
@@ -69,6 +73,7 @@ public class ParadiseNeoforge {
         ModEffects.init();
 
         eventBus.addListener(this::setupDispenserBehaviors);
+        NeoForge.EVENT_BUS.addListener(this::unlockRecipes);
         
         if (dist.isClient()) {
             eventBus.addListener(ParadiseNeoforgeClient::registerBlocks);
@@ -101,6 +106,19 @@ public class ParadiseNeoforge {
 
     public void setupDispenserBehaviors(FMLCommonSetupEvent event) {
         event.enqueueWork(ModDispenserBehaviours::registerDispenserBehavior);
+    }
+
+    public void unlockRecipes(PlayerEvent.PlayerLoggedInEvent event) {
+        if (!(event.getEntity() instanceof ServerPlayer player)) return;
+
+        List<RecipeHolder<?>> recipes = player.server
+                .getRecipeManager()
+                .getRecipes()
+                .stream()
+                .filter(recipe -> recipe.id().getNamespace().equals(Paradise.MOD_ID))
+                .toList();
+
+        player.awardRecipes(recipes);
     }
 
     private void registerEntityAttributes(EntityAttributeCreationEvent event) {

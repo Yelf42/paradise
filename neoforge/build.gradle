@@ -49,7 +49,15 @@ dependencies {
     jarJar(api("dev.ryanhcode.sable-companion:sable-companion-common-${sable_companion_version}"))
 
     compileOnly("dev.galacticraft:dynamicdimensions-common:$dyndims")
-    runtimeOnly("dev.galacticraft:dynamicdimensions-neoforge:$dyndims")
+
+    def dynamicDimensions = "dev.galacticraft:dynamicdimensions-neoforge:$dyndims"
+    def badPackets = "lol.bai:badpackets:neo-$badpackets"
+
+    runtimeOnly(dynamicDimensions)
+    runtimeOnly(badPackets)
+
+    jarJar(implementation(dynamicDimensions))
+    jarJar(implementation(badPackets))
 }
 
 sourceSets.main.resources { srcDir 'src/generated/resources' }

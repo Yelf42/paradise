@@ -110,7 +110,7 @@
   "tooltip.item.server_locator_help": "Beeps faster the closer \nyou are to a Data Server",
   "tooltip.item.scrambler_help_1":    "Hold to hack into restricted servers",
   "tooltip.item.scrambler_help_2":    "Keep holding to avoid ",
-  "tooltip.item.address_chip": "Store the address of a DataDownloader",
+  "tooltip.item.address_chip": "Stores the address of a DataDownloader",
 
   "tooltip.item.data_downloader": "Toggleable Matter Printer \nUse an AccessChip to record address",
   "tooltip.item.digital_uploader": "Connects to a DataDownloader \nvia an inserted AccessChip",

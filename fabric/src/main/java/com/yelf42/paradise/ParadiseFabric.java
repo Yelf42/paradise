@@ -9,6 +9,7 @@ import com.yelf42.paradise.registry.*;
 import net.fabricmc.api.ModInitializer;
 import net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback;
 import net.fabricmc.fabric.api.networking.v1.PayloadTypeRegistry;
+import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import net.fabricmc.fabric.api.object.builder.v1.entity.FabricDefaultAttributeRegistry;
 import net.fabricmc.loader.api.FabricLoader;
@@ -20,8 +21,11 @@ import net.minecraft.resources.ResourceKey;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.item.crafting.RecipeHolder;
 import net.minecraft.world.level.block.entity.BlockEntity;
 
+import java.util.List;
 import java.util.function.BiConsumer;
 import java.util.function.Consumer;
 
@@ -53,6 +57,16 @@ public class ParadiseFabric implements ModInitializer {
         ModEffects.init();
 
         ModDispenserBehaviours.registerDispenserBehavior();
+
+        ServerPlayConnectionEvents.JOIN.register((handler, sender, server) -> {
+            ServerPlayer player = handler.getPlayer();
+            List<RecipeHolder<?>> recipes = server.getRecipeManager()
+                    .getRecipes()
+                    .stream()
+                    .filter(recipe -> recipe.id().getNamespace().equals(Paradise.MOD_ID))
+                    .toList();
+            player.awardRecipes(recipes);
+        });
 
         PayloadTypeRegistry.playS2C().register(ModPackets.OpenTransitLogPayload.ID, ModPackets.OpenTransitLogPayload.CODEC);
 

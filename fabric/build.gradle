@@ -17,7 +17,15 @@ dependencies {
     include(modApi("dev.ryanhcode.sable-companion:sable-companion-fabric-${sable_companion_version}"))
 
     compileOnly("dev.galacticraft:dynamicdimensions-common:$dyndims")
-    modRuntimeOnly("dev.galacticraft:dynamicdimensions-fabric:$dyndims")
+
+    def dynamicDimensions = "dev.galacticraft:dynamicdimensions-fabric:$dyndims"
+    def badPackets = "lol.bai:badpackets:fabric-$badpackets"
+
+    modRuntimeOnly(dynamicDimensions)
+    modRuntimeOnly(badPackets)
+
+    include(dynamicDimensions)
+    include(badPackets)
 }
 
 loom {
