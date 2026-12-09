@@ -16,7 +16,8 @@ import net.minecraft.world.level.levelgen.synth.PerlinSimplexNoise;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-// TODO neoforge port
+// TODO digital ambient noise maker
+// TODO option to disable NULLSPACE bunkers?
 
 // TODO raid dimension, where players are always intruders
 //   Menu/Teleporter lets players vote on the type of raid
