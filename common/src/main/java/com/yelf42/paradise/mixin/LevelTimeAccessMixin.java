@@ -16,12 +16,13 @@ public interface LevelTimeAccessMixin {
 
     @Inject(method = "getTimeOfDay", at = @At("HEAD"), cancellable = true)
     private void paradiseFixedTimeOfDay(float partialTick, CallbackInfoReturnable<Float> cir) {
-        Level level = (Level) this;
-        ParadiseDimensionSettings settings = ParadiseDimensionUtil.getSettings(level);
-        if (settings == null) {
-            return;
+        if (this instanceof Level level) {
+            ParadiseDimensionSettings settings = ParadiseDimensionUtil.getSettings(level);
+            if (settings == null) {
+                return;
+            }
+            cir.setReturnValue(paradise$fixedTimeOfDay(settings.visualSettings().fixedTime()));
         }
-        cir.setReturnValue(paradise$fixedTimeOfDay(settings.visualSettings().fixedTime()));
     }
 
     @Unique
